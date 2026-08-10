@@ -2,9 +2,50 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DomainCraft Studio</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DomainCraft Studio — Visual Editor for domain.yaml</title>
+    <meta
+      name="description"
+      content="Design your domain model visually: drag-and-drop entity diagrams, a permission matrix, and a live YAML editor with instant WASM validation. Everything you draw is a valid domain.yaml."
+    />
+    <!-- SEO-URL ниже привязаны к деплой-пути GitHub Pages (/domaincraft-studio/).
+         При смене хоста или BASE_PATH обновите их вместе с robots.txt и sitemap.xml. -->
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="canonical" href="https://domaincraft.github.io/domaincraft-studio/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DomainCraft" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="DomainCraft Studio — Visual Editor for domain.yaml" />
+    <meta
+      property="og:description"
+      content="Design your domain model visually: drag-and-drop entity diagrams, a permission matrix, and a live YAML editor with instant WASM validation."
+    />
+    <meta property="og:url" content="https://domaincraft.github.io/domaincraft-studio/" />
+    <meta property="og:image" content="https://domaincraft.github.io/domaincraft-studio/og-image.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DomainCraft Studio — Visual Editor for domain.yaml" />
+    <meta
+      name="twitter:description"
+      content="Design your domain model visually: drag-and-drop entity diagrams, a permission matrix, and a live YAML editor with instant WASM validation."
+    />
+    <meta name="twitter:image" content="https://domaincraft.github.io/domaincraft-studio/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "DomainCraft Studio",
+        "url": "https://domaincraft.github.io/domaincraft-studio/",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "description": "Visual editor for domain.yaml — drag-and-drop entity diagrams, permission matrix, and live YAML with WASM validation.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@type": "Organization", "name": "DomainCraft" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

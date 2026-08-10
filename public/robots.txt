@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://domaincraft.github.io/domaincraft-studio/sitemap.xml
