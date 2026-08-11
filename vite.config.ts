@@ -34,4 +34,7 @@ export default defineConfig({
     },
     chunkSizeWarningLimit: 400,
   },
+  server: {
+    host: '127.0.0.1',
+  },
 })
