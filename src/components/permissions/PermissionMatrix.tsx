@@ -1,4 +1,5 @@
 import { useDomainStore } from '@/stores/domain-store';
+import { useShallow } from 'zustand/react/shallow';
 import { SPECMETA } from '@/lib/specmeta';
 import { X } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
@@ -18,7 +19,7 @@ export default function PermissionMatrix({ entityName }: { entityName: string })
   const removeRole = useDomainStore((s) => s.removeRole);
   const permissions = entity?.permissions || {};
 
-  const allRoles = useDomainStore((s) => s.getAllRoles());
+  const allRoles = useDomainStore(useShallow((s) => s.getAllRoles()));
 
   if (!entity) return null;
 
