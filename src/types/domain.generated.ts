@@ -5,7 +5,7 @@
 export interface DomainSchema {
   api_style?: 'rest' | 'graphql' | 'grpc';
   auth?: AuthConfig;
-  database?: 'postgresql' | 'mysql' | 'sqlite' | 'mssql' | 'mongodb';
+  database?: 'postgresql' | 'mysql' | 'sqlite' | 'mssql' | 'mongodb' | 'appwrite';
   entities: {
     [k: string]: EntityDefinition;
   };
@@ -36,6 +36,10 @@ export interface AuthEndpoints {
    * Generate register endpoint (default: true)
    */
   register?: boolean;
+  /**
+   * Generate /setup endpoint that bootstraps the first Admin (default: true)
+   */
+  setup?: boolean;
 }
 /**
  * An entity. Valid keys: old_name, features, fields, indexes, permissions, seed. There is no `relations:` key — relations are declared as fields of type `relation(Target)` (see the fields description).

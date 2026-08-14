@@ -57,7 +57,7 @@ const BASELINE: Specmeta = {
   features: ['audit', 'audit_log', 'soft_delete', 'optimistic_lock', 'event_sourced', 'cacheable'],
   addons: ['dapr', 'observability'],
   indexTypes: ['btree', 'hash', 'gist', 'gin', 'brin'],
-  databases: ['postgresql', 'mysql', 'sqlite', 'mssql', 'mongodb'],
+  databases: ['postgresql', 'mysql', 'sqlite', 'mssql', 'mongodb', 'appwrite'],
   apiStyles: ['rest', 'graphql', 'grpc'],
   authTypes: ['jwt', 'none'],
   cacheProviders: ['redis', 'memcached', 'in-memory'],
