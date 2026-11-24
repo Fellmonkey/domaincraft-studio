@@ -6,7 +6,7 @@
 
 ### Use Online
 
-Open **[DomainCraft Studio](https://domaincraft.github.io/domaincraft-studio/)** in your browser -- no installation required.
+Open **[DomainCraft Studio](https://fellmonkey.github.io/domaincraft-studio/)** in your browser -- no installation required.
 
 ### Run Locally
 
