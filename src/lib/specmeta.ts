@@ -23,6 +23,13 @@ export interface FeatureFieldDef {
   defaultValue: string;
 }
 
+export interface Scenario {
+  id: string;
+  label: string;
+  description: string;
+  template: string;
+}
+
 /** Contract of the goSpecmeta JSON payload (SpecmetaJSON in the core). */
 export interface Specmeta {
   primitiveFieldTypes: readonly string[];
@@ -46,6 +53,7 @@ export interface Specmeta {
   infraCacheStores: readonly string[];
   infraSecretStores: readonly string[];
   infraStores: readonly string[];
+  scenarios: readonly Scenario[];
   featureFieldDefs: Readonly<Record<string, FeatureFieldDef>>;
 }
 
@@ -71,6 +79,9 @@ const BASELINE: Specmeta = {
   infraCacheStores: ['redis', 'memcached', 'in-memory'],
   infraSecretStores: ['local', 'kubernetes', 'azure-keyvault', 'aws-secrets'],
   infraStores: ['local', 's3', 'azure-blob', 'gcs'],
+  // Deliberately empty: starters come only from the core (single source).
+  // In degraded mode the starter picker shows "unavailable" + Blank.
+  scenarios: [],
   featureFieldDefs: {
     createdAt: { feature: 'audit', type: 'datetime', dbColumn: 'created_at', isOptional: false, isFuncDefault: true, defaultValue: 'now' },
     updatedAt: { feature: 'audit', type: 'datetime', dbColumn: 'updated_at', isOptional: false, isFuncDefault: true, defaultValue: 'now' },
@@ -96,7 +107,10 @@ export function loadSpecmetaFromWasm(): boolean {
       console.error('WASM goSpecmeta: malformed payload', data);
       return false;
     }
-    Object.assign(SPECMETA, data);
+    // Scenarios are optional payload: keep only well-formed entries so a
+    // partial payload degrades to "starters unavailable" instead of breaking.
+    const scenarios = sanitizeScenarios(data.scenarios);
+    Object.assign(SPECMETA, data, { scenarios });
     return true;
   } catch (e) {
     console.error('WASM goSpecmeta failed:', e);
@@ -109,6 +123,23 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const isStringArray = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+function sanitizeScenarios(v: unknown): Scenario[] {
+  if (!Array.isArray(v)) return [];
+  const out: Scenario[] = [];
+  for (const s of v) {
+    if (
+      isRecord(s) &&
+      typeof s.id === 'string' &&
+      typeof s.label === 'string' &&
+      typeof s.description === 'string' &&
+      typeof s.template === 'string'
+    ) {
+      out.push({ id: s.id, label: s.label, description: s.description, template: s.template });
+    }
+  }
+  return out;
+}
 
 // Format validators are the string validation modifiers surfaced as toggle
 // buttons. Which of them exist is controlled by the core's

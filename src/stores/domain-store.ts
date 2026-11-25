@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import type { DomainSchema, EntityDefinition, IndexDefinition, AuthConfig } from '@/types/domain';
-import { parseDomainYaml, serializeDomainYaml } from '@/lib/yaml-parser';
+import { parseDomainYaml, parseFieldDefinition, serializeDomainYaml, serializeFieldDefinition } from '@/lib/yaml-parser';
 import { SPECMETA } from '@/lib/specmeta';
+
+interface HistorySnapshot {
+  schema: DomainSchema;
+  fieldOrder: Record<string, string[]>;
+}
 
 interface DomainState {
   schema: DomainSchema;
@@ -11,6 +16,23 @@ interface DomainState {
   lastChangeSource: 'gui' | 'yaml' | null;
   fieldOrder: Record<string, string[]>;
   schemaVersion: number;
+  past: HistorySnapshot[];
+  future: HistorySnapshot[];
+  canUndo: boolean;
+  canRedo: boolean;
+  savedYamlText: string;
+  savedSchemaVersion: number;
+  savedAt: number;
+  /** Bumped by undo/redo/restore so external debounces can detect stale writes. */
+  historyEpoch: number;
+  /** Monaco text not yet synced into the schema (500ms debounce pending). */
+  yamlPendingSync: boolean;
+
+  undo: () => void;
+  redo: () => void;
+  markSaved: (yamlText: string, schemaVersion: number, savedAt: number) => void;
+  restoreFromYaml: (text: string) => boolean;
+  renameField: (entityName: string, oldName: string, newName: string) => boolean;
 
   setSchema: (schema: DomainSchema) => void;
   setYamlText: (text: string) => void;
@@ -58,10 +80,38 @@ const defaultSchema: DomainSchema = {
 
 const YAML_DEBOUNCE_MS = 200;
 
+const HISTORY_LIMIT = 100;
+const HISTORY_COALESCE_MS = 800;
+
 export const useDomainStore = create<DomainState>((set, get) => {
   let yamlTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastPushAt = 0;
+  let lastPushSource = '';
+  // Set by undo/redo: the next Monaco sync parses the restored text and must
+  // not record it as a new edit (that would clear the redo stack).
+  let suppressNextSyncPush = false;
+
+  function cloneSnapshot(): HistorySnapshot {
+    const s = get();
+    return structuredClone({ schema: s.schema, fieldOrder: s.fieldOrder });
+  }
+
+  // Record the pre-mutation state. Bursts (per-keystroke inspector edits)
+  // coalesce within one source: the first push captures the burst start,
+  // later pushes inside the window are skipped so one Ctrl+Z leaves the
+  // whole burst. A push from the other source (GUI vs YAML text) is never
+  // coalesced away — undo granularity differs per surface on purpose.
+  function pushHistory(source: 'gui' | 'yaml' | 'external'): void {
+    const now = Date.now();
+    if (source === lastPushSource && now - lastPushAt < HISTORY_COALESCE_MS) return;
+    lastPushAt = now;
+    lastPushSource = source;
+    const past = [...get().past.slice(-(HISTORY_LIMIT - 1)), cloneSnapshot()];
+    set({ past, future: [], canUndo: true, canRedo: false });
+  }
 
   function applyMutation(mutator: (schema: DomainSchema) => DomainSchema) {
+    pushHistory('gui');
     set({
       schema: mutator(get().schema),
       lastChangeSource: 'gui',
@@ -69,7 +119,7 @@ export const useDomainStore = create<DomainState>((set, get) => {
     });
     if (yamlTimer) clearTimeout(yamlTimer);
     yamlTimer = setTimeout(() => {
-      set({ yamlText: serializeDomainYaml(get().schema, get().fieldOrder) });
+      set({ yamlText: serializeDomainYaml(get().schema, get().fieldOrder), yamlPendingSync: false });
     }, YAML_DEBOUNCE_MS);
   }
 
@@ -103,18 +153,198 @@ export const useDomainStore = create<DomainState>((set, get) => {
     lastChangeSource: null,
     fieldOrder: {},
     schemaVersion: 0,
+    past: [],
+    future: [],
+    canUndo: false,
+    canRedo: false,
+    savedYamlText: serializeDomainYaml(defaultSchema),
+    savedSchemaVersion: 0,
+    savedAt: 0,
+    historyEpoch: 0,
+    yamlPendingSync: false,
 
-    setSchema: (schema) => {
-      set({ schema, yamlText: serializeDomainYaml(schema, get().fieldOrder), lastChangeSource: 'gui', schemaVersion: get().schemaVersion + 1 });
+    undo: () => {
+      const s = get();
+      const snap = s.past[s.past.length - 1];
+      if (!snap) return;
+      const past = s.past.slice(0, -1);
+      const future = [...s.future, cloneSnapshot()];
+      if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+      lastPushAt = 0;
+      lastPushSource = '';
+      suppressNextSyncPush = true;
+      const entityOk = s.selectedEntity !== null && snap.schema.entities[s.selectedEntity] !== undefined;
+      const fieldOk =
+        entityOk &&
+        s.selectedField !== null &&
+        snap.schema.entities[s.selectedEntity!]?.fields[s.selectedField!] !== undefined;
+      set({
+        schema: snap.schema,
+        fieldOrder: snap.fieldOrder,
+        yamlText: serializeDomainYaml(snap.schema, snap.fieldOrder),
+        schemaVersion: s.schemaVersion + 1,
+        lastChangeSource: 'gui',
+        historyEpoch: s.historyEpoch + 1,
+        yamlPendingSync: false,
+        past,
+        future,
+        canUndo: past.length > 0,
+        canRedo: true,
+        selectedEntity: entityOk ? s.selectedEntity : null,
+        selectedField: fieldOk ? s.selectedField : null,
+      });
     },
 
-    setYamlText: (text) => set({ yamlText: text }),
+    redo: () => {
+      const s = get();
+      const snap = s.future[s.future.length - 1];
+      if (!snap) return;
+      const future = s.future.slice(0, -1);
+      const past = [...s.past, cloneSnapshot()];
+      if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+      lastPushAt = 0;
+      lastPushSource = '';
+      suppressNextSyncPush = true;
+      const entityOk = s.selectedEntity !== null && snap.schema.entities[s.selectedEntity] !== undefined;
+      const fieldOk =
+        entityOk &&
+        s.selectedField !== null &&
+        snap.schema.entities[s.selectedEntity!]?.fields[s.selectedField!] !== undefined;
+      set({
+        schema: snap.schema,
+        fieldOrder: snap.fieldOrder,
+        yamlText: serializeDomainYaml(snap.schema, snap.fieldOrder),
+        schemaVersion: s.schemaVersion + 1,
+        lastChangeSource: 'gui',
+        historyEpoch: s.historyEpoch + 1,
+        yamlPendingSync: false,
+        past,
+        future,
+        canUndo: true,
+        canRedo: future.length > 0,
+        selectedEntity: entityOk ? s.selectedEntity : null,
+        selectedField: fieldOk ? s.selectedField : null,
+      });
+    },
+
+    markSaved: (yamlText, schemaVersion, savedAt) => {
+      set({ savedYamlText: yamlText, savedSchemaVersion: schemaVersion, savedAt });
+    },
+
+    restoreFromYaml: (text) => {
+      let result: ReturnType<typeof parseDomainYaml>;
+      try {
+        result = parseDomainYaml(text);
+      } catch (e) {
+        console.error('Failed to restore YAML:', e);
+        return false;
+      }
+      if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+      lastPushAt = 0;
+      lastPushSource = '';
+      suppressNextSyncPush = false;
+      const version = get().schemaVersion + 1;
+      set({
+        schema: result.schema,
+        yamlText: text,
+        lastChangeSource: 'gui',
+        historyEpoch: get().historyEpoch + 1,
+        yamlPendingSync: false,
+        fieldOrder: result.fieldOrder,
+        schemaVersion: version,
+        past: [],
+        future: [],
+        canUndo: false,
+        canRedo: false,
+        selectedEntity: null,
+        selectedField: null,
+        savedYamlText: text,
+        savedSchemaVersion: version,
+      });
+      return true;
+    },
+
+    renameField: (entityName, oldName, newName) => {
+      const entity = get().schema.entities[entityName];
+      if (!entity || entity.fields[oldName] === undefined) return false;
+      if (newName === oldName || entity.fields[newName] !== undefined) return false;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName)) return false;
+
+      const parsed = parseFieldDefinition(oldName, entity.fields[oldName]);
+      if (parsed.validations.old_name === newName) {
+        delete parsed.validations.old_name;
+      } else {
+        parsed.validations.old_name = oldName;
+      }
+      const newDef = serializeFieldDefinition(parsed);
+
+      const renameRef = (ref: string): string => {
+        if (ref === oldName) return newName;
+        if (ref.startsWith(oldName + ':')) return newName + ref.slice(oldName.length);
+        return ref;
+      };
+
+      applyMutation((s) => {
+        const ent = s.entities[entityName];
+        if (!ent) return s;
+        const fields: Record<string, string> = {};
+        for (const [k, v] of Object.entries(ent.fields)) {
+          fields[k === oldName ? newName : k] = k === oldName ? newDef : v;
+        }
+        const indexes = ent.indexes?.map((ix) => ({
+          ...ix,
+          fields: ix.fields.map(renameRef),
+          ...(ix.sort ? { sort: ix.sort.map(renameRef) } : {}),
+        }));
+        const seed = ent.seed?.map((entry) => {
+          const out: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(entry)) out[k === oldName ? newName : k] = v;
+          return out;
+        });
+        return {
+          ...s,
+          entities: {
+            ...s.entities,
+            [entityName]: {
+              ...ent,
+              fields,
+              ...(indexes ? { indexes } : {}),
+              ...(seed ? { seed } : {}),
+            },
+          },
+        };
+      });
+
+      const order = get().fieldOrder[entityName] ?? Object.keys(entity.fields);
+      setFieldOrder(entityName, order.map((f) => (f === oldName ? newName : f)));
+      if (get().selectedField === oldName) set({ selectedField: newName });
+      return true;
+    },
+
+    setSchema: (schema) => {
+      pushHistory('external');
+      set({ schema, yamlText: serializeDomainYaml(schema, get().fieldOrder), lastChangeSource: 'gui', yamlPendingSync: false, schemaVersion: get().schemaVersion + 1 });
+    },
+
+    setYamlText: (text) => {
+      // Editor typing wins over a pending GUI->YAML serialization: without
+      // this the 200ms timer would overwrite the controlled editor value
+      // and eat the characters typed inside its window.
+      if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+      set({ yamlText: text, yamlPendingSync: true });
+    },
 
     syncFromYaml: () => {
       const { yamlText } = get();
       try {
         const result = parseDomainYaml(yamlText);
-        set({ schema: result.schema, lastChangeSource: 'yaml', fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
+        if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+        if (suppressNextSyncPush) {
+          suppressNextSyncPush = false;
+        } else {
+          pushHistory('yaml');
+        }
+        set({ schema: result.schema, lastChangeSource: 'yaml', yamlPendingSync: false, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
       } catch (e) {
         console.error('Failed to parse YAML:', e);
       }
@@ -122,7 +352,7 @@ export const useDomainStore = create<DomainState>((set, get) => {
 
     syncToYaml: () => {
       const { schema, fieldOrder } = get();
-      set({ yamlText: serializeDomainYaml(schema, fieldOrder), lastChangeSource: 'gui' });
+      set({ yamlText: serializeDomainYaml(schema, fieldOrder), lastChangeSource: 'gui', yamlPendingSync: false });
     },
 
     selectEntity: (name) => set({ selectedEntity: name, selectedField: null }),
@@ -340,7 +570,8 @@ export const useDomainStore = create<DomainState>((set, get) => {
       import('@/lib/sample-data').then(({ sampleYaml }) => {
         try {
           const result = parseDomainYaml(sampleYaml);
-          set({ schema: result.schema, yamlText: serializeDomainYaml(result.schema, result.fieldOrder), selectedEntity: null, selectedField: null, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
+          pushHistory('external');
+          set({ schema: result.schema, yamlText: serializeDomainYaml(result.schema, result.fieldOrder), lastChangeSource: 'gui', yamlPendingSync: false, selectedEntity: null, selectedField: null, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
         } catch (e) {
           console.error('Failed to load sample:', e);
         }
@@ -348,3 +579,34 @@ export const useDomainStore = create<DomainState>((set, get) => {
     },
   };
 });
+
+export interface DirtyCheckState {
+  schemaVersion: number;
+  savedSchemaVersion: number;
+  yamlText: string;
+  savedYamlText: string;
+  lastChangeSource: 'gui' | 'yaml' | null;
+  yamlPendingSync: boolean;
+}
+
+// Dirty = schema moved past the saved version, or unsynced editor text
+// differs from what was saved. Comparing gui-sourced yamlText verbatim
+// against savedYamlText would stay dirty forever after restoring
+// non-canonical YAML (comments/key order), hence the source gate.
+export function isModelDirty(s: DirtyCheckState): boolean {
+  if (s.schemaVersion !== s.savedSchemaVersion) return true;
+  return s.lastChangeSource === 'yaml' && s.yamlText !== s.savedYamlText;
+}
+
+export interface ExportYamlState extends DirtyCheckState {
+  schema: DomainSchema;
+  fieldOrder: Record<string, string[]>;
+}
+
+// The freshest text for generate/share/autosave: unsynced editor text wins
+// over the schema (it is what the user sees and may be mid-typing), GUI
+// edits serialize from the schema, synced YAML text is used verbatim.
+export function exportYamlText(s: ExportYamlState): string {
+  if (s.yamlPendingSync || s.lastChangeSource === 'yaml') return s.yamlText;
+  return serializeDomainYaml(s.schema, s.fieldOrder);
+}

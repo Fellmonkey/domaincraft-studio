@@ -1,5 +1,5 @@
 let wasmReady = false;
-let wasmLoading = false;
+let loadPromise: Promise<boolean> | null = null;
 let wasmLoadError = false;
 
 declare global {
@@ -13,6 +13,7 @@ declare global {
     goParseDomain?: (yamlText: string) => string;
     goSpecmeta?: () => string;
     goVersion?: () => string;
+    goGenerate?: (yamlText: string, bridgeRef: string, packagesJSON?: string) => string;
   }
 }
 
@@ -20,10 +21,14 @@ const wasmBaseUrl = `${import.meta.env.BASE_URL}wasm/`;
 
 export async function loadWasmValidator(): Promise<boolean> {
   if (wasmReady) return true;
-  if (wasmLoading || wasmLoadError) return false;
+  // Share the in-flight load: React StrictMode mounts effects twice in dev,
+  // and a second caller must await the same attempt instead of reporting
+  // "not ready" (which silently degraded specmeta to the frozen baseline).
+  if (loadPromise) return loadPromise;
+  if (wasmLoadError) return false;
 
-  wasmLoading = true;
-  try {
+  loadPromise = (async () => {
+    try {
     if (!window.Go) {
       await new Promise<void>((resolve, reject) => {
         const script = document.createElement('script');
@@ -41,14 +46,14 @@ export async function loadWasmValidator(): Promise<boolean> {
     );
     go.run(result.instance);
     wasmReady = true;
-    wasmLoading = false;
     return true;
-  } catch (e) {
-    console.warn('WASM validator not available:', e);
-    wasmLoading = false;
-    wasmLoadError = true;
-    return false;
-  }
+    } catch (e) {
+      console.warn('WASM validator not available:', e);
+      wasmLoadError = true;
+      return false;
+    }
+  })();
+  return loadPromise;
 }
 
 export function isWasmReady(): boolean {
@@ -57,4 +62,10 @@ export function isWasmReady(): boolean {
 
 export function getWasmVersion(): string | null {
   return typeof window.goVersion === 'function' ? window.goVersion() : null;
+}
+
+// Feature-detect (not version strings): a WASM build predating the renderer
+// export simply has no goGenerate, and generation UI must degrade.
+export function wasmGenerateAvailable(): boolean {
+  return typeof window !== 'undefined' && typeof window.goGenerate === 'function';
 }

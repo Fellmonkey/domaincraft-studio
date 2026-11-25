@@ -1,4 +1,4 @@
-import { isWasmReady } from './wasm-loader';
+import { isWasmReady, wasmGenerateAvailable } from './wasm-loader';
 
 export interface WasmParsedField {
   Name: string;
@@ -197,4 +197,43 @@ export function wasmValidate(yamlText: string): WasmValidationResult | null {
     })),
     parse: typeof result.parse === 'boolean' ? result.parse : true,
   };
+}
+
+export interface GeneratedFile {
+  path: string;
+  content: string;
+}
+
+export interface WasmGenerateResult {
+  files: GeneratedFile[];
+  error?: string;
+}
+
+// Renders the model through the embedded bridges entirely in-browser.
+// Dedicated wrapper (not wasmCall): generation errors are user-facing text
+// that must surface verbatim, and the arg-contract error shape omits `files`.
+// Returns null only when the WASM renderer is unavailable.
+export function wasmGenerate(
+  yamlText: string,
+  bridgeRef: string,
+  packages?: Record<string, string>,
+): WasmGenerateResult | null {
+  if (!isWasmReady() || !wasmGenerateAvailable()) return null;
+  try {
+    const raw = window.goGenerate!(yamlText, bridgeRef, packages ? JSON.stringify(packages) : '');
+    const result: unknown = JSON.parse(raw);
+    if (!isRecord(result)) return { files: [], error: 'WASM generation returned a malformed result' };
+    const error = typeof result.error === 'string' ? result.error : undefined;
+    const rawFiles = Array.isArray(result.files) ? result.files : [];
+    const files: GeneratedFile[] = [];
+    for (const f of rawFiles) {
+      if (isRecord(f) && typeof f.path === 'string' && typeof f.content === 'string') {
+        files.push({ path: f.path, content: f.content });
+      }
+    }
+    return { files, error };
+  } catch (e) {
+    console.error('WASM generation failed:', e);
+    return { files: [], error: e instanceof Error ? e.message : 'WASM generation failed' };
+  }
 }
