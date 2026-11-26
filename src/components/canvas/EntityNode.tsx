@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Key, Lock, ShieldCheck } from 'lucide-react';
 import type { ParsedField } from '@/types/domain';
 import { featureConfig, type FeatureId } from '@/lib/features';
+import { useUIStore } from '@/stores/ui-store';
 import { featureIcons } from '@/lib/feature-icons';
 import { getTypeIcon, formatFieldType } from '@/lib/type-icons';
 
@@ -10,6 +11,7 @@ interface EntityNodeData {
   name: string;
   fields: ParsedField[];
   features: string[];
+  highlight?: 'selected' | 'neighbor' | 'dimmed';
 }
 
 function isEntityNodeData(data: Record<string, unknown>): data is EntityNodeData & Record<string, unknown> {
@@ -19,25 +21,32 @@ function isEntityNodeData(data: Record<string, unknown>): data is EntityNodeData
 }
 
 function EntityNode({ data, selected }: NodeProps) {
+  const layoutDirection = useUIStore((s) => s.layoutDirection);
   const nodeData = data as Record<string, unknown>;
   if (!isEntityNodeData(nodeData)) return null;
 
-  const { name, fields = [], features = [] } = nodeData;
+  const { name, fields = [], features = [], highlight } = nodeData;
   const activeFeatures = features.filter((f): f is FeatureId => f in featureConfig);
   const isSelected = selected;
+  const targetPosition = layoutDirection === 'LR' ? Position.Left : Position.Top;
+  const sourcePosition = layoutDirection === 'LR' ? Position.Right : Position.Bottom;
 
   return (
     <div
       className={`entity-card rounded-lg shadow-lg min-w-[220px] max-w-[300px] transition-all duration-150 backdrop-blur-sm ${
         isSelected
           ? 'border-2 border-blue-500 bg-popover ring-2 ring-blue-500/30'
-          : 'border border-border bg-popover/95 hover:border-muted-foreground/30'
+          : highlight === 'neighbor'
+            ? 'border-2 border-sky-400/70 bg-popover/95'
+            : highlight === 'dimmed'
+              ? 'border border-border bg-popover/95 opacity-40'
+              : 'border border-border bg-popover/95 hover:border-muted-foreground/30'
       }`}
     >
-      <Handle type="target" position={Position.Top} className="!bg-blue-500 !w-3 !h-3" />
+      <Handle type="target" position={targetPosition} className="!bg-blue-500 !w-3 !h-3" />
 
       <div className={`rounded-t-lg px-3 py-2 flex items-center gap-2 ${
-        isSelected ? 'bg-blue-500/10' : 'bg-muted'
+        isSelected ? 'bg-blue-500/10' : highlight === 'neighbor' ? 'bg-sky-400/10' : 'bg-muted'
       }`}>
         <span className="font-bold text-foreground text-sm truncate">{name}</span>
         <div className="flex gap-1 ml-auto">
@@ -99,7 +108,7 @@ function EntityNode({ data, selected }: NodeProps) {
         })}
       </div>
 
-      <Handle type="source" position={Position.Bottom} className="!bg-blue-500 !w-3 !h-3" />
+      <Handle type="source" position={sourcePosition} className="!bg-blue-500 !w-3 !h-3" />
     </div>
   );
 }

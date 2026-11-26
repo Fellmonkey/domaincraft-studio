@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useDomainStore } from '@/stores/domain-store';
 import { getFormatValidators } from '@/lib/specmeta';
 import { parseFieldDefinition, serializeFieldDefinition } from '@/lib/yaml-parser';
@@ -20,14 +20,43 @@ export function useFieldEditor(entityName: string, fieldName: string) {
     setLocalParsed(parsed);
   }
 
+  // Epoch captured at schedule time: if undo/redo/restore happened while
+  // this debounce was pending, the queued value is stale and must not land.
+  const scheduledEpochRef = useRef(useDomainStore.getState().historyEpoch);
+
   const debouncedUpdateField = useDebouncedCallback((next: ParsedField) => {
+    if (useDomainStore.getState().historyEpoch !== scheduledEpochRef.current) return;
     updateField(entityName, fieldName, serializeFieldDefinition(next));
   }, 200);
 
-  const applyUpdate = useCallback((next: ParsedField) => {
-    setLocalParsed(next);
+  // Switching fields must cancel a pending write for the previous field:
+  // the callback resolves through the latest props, so a late fire would
+  // write this field's value into the newly selected one.
+  useEffect(() => {
+    return () => debouncedUpdateField.cancel();
+  }, [entityName, fieldName, debouncedUpdateField]);
+
+  const latestParsedRef = useRef(localParsed);
+  useEffect(() => {
+    latestParsedRef.current = localParsed;
+  }, [localParsed]);
+
+  // Synchronously persist pending edits and cancel the debounce, so a
+  // subsequent renameField cannot be overwritten by a stale pending call.
+  const flushPending = useCallback(() => {
+    debouncedUpdateField.cancel();
+    updateField(entityName, fieldName, serializeFieldDefinition(latestParsedRef.current));
+  }, [debouncedUpdateField, entityName, fieldName, updateField]);
+
+  const scheduleUpdate = useCallback((next: ParsedField) => {
+    scheduledEpochRef.current = useDomainStore.getState().historyEpoch;
     debouncedUpdateField(next);
   }, [debouncedUpdateField]);
+
+  const applyUpdate = useCallback((next: ParsedField) => {
+    setLocalParsed(next);
+    scheduleUpdate(next);
+  }, [scheduleUpdate]);
 
   const updateValidation = useCallback((key: string, value: string | null) => {
     setLocalParsed(prev => {
@@ -37,10 +66,10 @@ export function useFieldEditor(entityName: string, fieldName: string) {
       } else {
         next.validations[key] = value;
       }
-      debouncedUpdateField(next);
+      scheduleUpdate(next);
       return next;
     });
-  }, [debouncedUpdateField]);
+  }, [scheduleUpdate]);
 
   const setFormatValidator = useCallback((key: string) => {
     setLocalParsed(prev => {
@@ -51,15 +80,16 @@ export function useFieldEditor(entityName: string, fieldName: string) {
         getFormatValidators().forEach((fv) => delete next.validations[fv]);
         next.validations[key] = 'true';
       }
-      debouncedUpdateField(next);
+      scheduleUpdate(next);
       return next;
     });
-  }, [debouncedUpdateField]);
+  }, [scheduleUpdate]);
 
   return {
     localParsed,
     applyUpdate,
     updateValidation,
     setFormatValidator,
+    flushPending,
   };
 }

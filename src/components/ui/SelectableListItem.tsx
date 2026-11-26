@@ -21,7 +21,17 @@ export default function SelectableListItem({
 }: SelectableListItemProps) {
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer text-xs group transition-all duration-100 ${
         isSelected
           ? 'bg-blue-500/10 border-l-2 border-blue-500 pl-1.5'
@@ -40,7 +50,8 @@ export default function SelectableListItem({
       {onDelete && (
         <Button
           variant="destructive"
-          className="p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+          title={`Delete ${name}`}
+          className="p-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 transition-opacity"
           onClick={(e) => {
             e.stopPropagation();
             onDelete();

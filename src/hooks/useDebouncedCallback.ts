@@ -1,10 +1,10 @@
-import { useCallback, useRef, useEffect } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function useDebouncedCallback<T extends (...args: any[]) => void>(
   callback: T,
   delay: number
-): T {
+): T & { cancel: () => void } {
   const callbackRef = useRef(callback);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -12,19 +12,29 @@ export function useDebouncedCallback<T extends (...args: any[]) => void>(
     callbackRef.current = callback;
   }, [callback]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const debouncedFn = useCallback((...args: any[]) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      callbackRef.current(...args);
-    }, delay);
-  }, [delay]) as T;
-
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
 
-  return debouncedFn;
+  // Built in one memo: the returned function carries `cancel` for
+  // flush-before-rename flows, where a stale pending call would resurrect
+  // the old field key.
+  return useMemo(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fn = ((...args: any[]) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        callbackRef.current(...args);
+      }, delay);
+    }) as T & { cancel: () => void };
+    fn.cancel = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+    return fn;
+  }, [delay]);
 }

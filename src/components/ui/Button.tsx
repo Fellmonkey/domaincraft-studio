@@ -18,12 +18,17 @@ const sizes = {
   icon: 'p-1.5',
 };
 
-export default function Button({ variant = 'primary', size = 'md', className = '', children, ...props }: ButtonProps) {
+export default function Button({ variant = 'primary', size = 'md', className = '', children, title, 'aria-label': ariaLabel, ...props }: ButtonProps) {
   const hasCustomPadding = /\bp[trblxy]?-\d/.test(className);
   const sizeClasses = hasCustomPadding ? '' : sizes[size];
+  // Accessible name from title only for icon-only buttons: with visible text,
+  // aria-label would override the label and break label-in-name.
+  const derivedAriaLabel = ariaLabel ?? (typeof children === 'string' ? undefined : title);
   return (
     <button
-      className={`rounded font-medium transition-colors text-xs ${variants[variant]} ${sizeClasses} ${className}`}
+      className={`rounded font-medium transition-colors text-xs disabled:opacity-40 disabled:cursor-not-allowed ${variants[variant]} ${sizeClasses} ${className}`}
+      title={title}
+      aria-label={derivedAriaLabel}
       {...props}
     >
       {children}

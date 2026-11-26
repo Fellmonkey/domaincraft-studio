@@ -45,6 +45,10 @@
     --input: 217 33% 17%;
     --ring: 216 34% 20%;
   }
+
+  .dark {
+    color-scheme: dark;
+  }
 }
 
 @layer base {
@@ -120,6 +124,26 @@
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background-color: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Native modal dialogs (search palette, starter picker): keep scroll
+   gestures inside the dialog from chaining to the page behind it. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0.5);
+}
+
+/* Visible keyboard focus everywhere (unlayered on purpose: it must win
+   over utility outline-none on inputs/search fields). Blue matches the
+   canvas selection ring and contrasts on both themes. */
+:focus-visible {
+  outline: 2px solid hsl(217 91% 60%);
+  outline-offset: 1px;
 }
 
 @layer components {

@@ -18,13 +18,18 @@ function CrowFootEdgeInner({
   targetPosition,
   data,
   style,
+  label,
 }: EdgeProps) {
   // Self-referencing relation: source and target handles sit on the same node
   // (bottom source, top target), so a bezier between them collapses to a line
   // behind the node. Draw an explicit loop arcing out to the right instead.
   const isSelfLoop = source === target;
-  const edgePath = isSelfLoop
-    ? `M ${sourceX} ${sourceY} C ${sourceX + 90} ${sourceY}, ${targetX + 90} ${targetY}, ${targetX} ${targetY}`
+  const [edgePath, labelX, labelY] = isSelfLoop
+    ? [
+        `M ${sourceX} ${sourceY} C ${sourceX + 90} ${sourceY}, ${targetX + 90} ${targetY}, ${targetX} ${targetY}`,
+        sourceX + 95,
+        (sourceY + targetY) / 2,
+      ]
     : getBezierPath({
         sourceX,
         sourceY,
@@ -32,20 +37,40 @@ function CrowFootEdgeInner({
         targetY,
         sourcePosition,
         targetPosition,
-      })[0];
+      });
 
   const crowData = (data ?? {}) as CrowFootData;
   const sourceCardinality = crowData.sourceCardinality ?? 'one';
   const targetCardinality = crowData.targetCardinality ?? 'many';
 
   return (
-    <BaseEdge
-      id={id}
-      path={edgePath}
-      markerStart={`url(#crow-foot-${sourceCardinality})`}
-      markerEnd={`url(#crow-foot-${targetCardinality})`}
-      style={{ stroke: 'hsl(var(--muted-foreground))', ...style }}
-    />
+    <>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        markerStart={`url(#crow-foot-${sourceCardinality})`}
+        markerEnd={`url(#crow-foot-${targetCardinality})`}
+        style={{ stroke: 'hsl(var(--muted-foreground))', ...style }}
+      />
+      {typeof label === 'string' && (
+        <text
+          x={labelX}
+          y={labelY}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          className="react-flow__edgelabel"
+          style={{
+            fontSize: 10,
+            fill: 'hsl(var(--muted-foreground))',
+            paintOrder: 'stroke',
+            stroke: 'hsl(var(--card))',
+            strokeWidth: 3,
+          }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   );
 }
 

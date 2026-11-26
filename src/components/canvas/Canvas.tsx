@@ -5,8 +5,9 @@ import { edgeTypes, CrowFootMarkerDefs } from '@/components/edges/edge-types';
 import { useCanvasStore } from '@/stores/canvas-store';
 import { useDomainStore } from '@/stores/domain-store';
 import { useUIStore } from '@/stores/ui-store';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { parseFieldDefinition } from '@/lib/yaml-parser';
+import { relationNeighbors } from '@/lib/canvas-helpers';
 
 const nodeTypes = { entity: EntityNode };
 
@@ -25,7 +26,12 @@ export default function Canvas() {
   const selectedEntity = useDomainStore((s) => s.selectedEntity);
   const darkMode = useUIStore((s) => s.darkMode);
   const setActiveTab = useUIStore((s) => s.setActiveTab);
-  const prevVersionRef = useRef(schemaVersion);
+  // -1 sentinel: the first effect must always sync from the schema. The
+  // boot restore can land before this component first renders (batched with
+  // setBooted), in which case schemaVersion already equals the restored
+  // version and a ref initialized from it would skip the sync forever,
+  // leaving the canvas empty until the next mutation.
+  const prevVersionRef = useRef(-1);
   const fitRef = useRef(layoutRevision);
 
   useEffect(() => {
@@ -48,6 +54,35 @@ export default function Canvas() {
     setSelectedNode(selectedEntity);
   }, [selectedEntity, nodes, setSelectedNode]);
 
+  // Neighbor highlight: with an entity selected, its relation neighbors stay
+  // lit and everything else dims. Derived display arrays — store positions
+  // and drag handling are untouched.
+  const { displayNodes, displayEdges } = useMemo(() => {
+    if (!selectedEntity) return { displayNodes: nodes, displayEdges: edges };
+    const neighbors = relationNeighbors(edges, selectedEntity);
+    return {
+      displayNodes: nodes.map((n) => {
+        const highlight =
+          n.id === selectedEntity ? 'selected' : neighbors.has(n.id) ? 'neighbor' : 'dimmed';
+        return {
+          ...n,
+          // Dimmed nodes stay clickable (inspecting them changes the
+          // neighborhood) but do not drag out from under the dim layer.
+          draggable: highlight !== 'dimmed',
+          data: { ...n.data, highlight },
+        };
+      }),
+      displayEdges: edges.map((e) => {
+        const incident = e.source === selectedEntity || e.target === selectedEntity;
+        return {
+          ...e,
+          animated: incident,
+          style: incident ? { strokeWidth: 2 } : { opacity: 0.25 },
+        };
+      }),
+    };
+  }, [nodes, edges, selectedEntity]);
+
   const onNodeClick = useCallback((_: React.MouseEvent, node: { data: Record<string, unknown> }) => {
     const name = node.data.name;
     if (typeof name === 'string') {
@@ -60,14 +95,34 @@ export default function Canvas() {
     selectEntity(null);
   }, [selectEntity]);
 
+  const onEdgeClick = useCallback(
+    (_: React.MouseEvent, edge: { source: string; data?: Record<string, unknown> }) => {
+      selectEntity(edge.source);
+      const fieldName = edge.data?.fieldName;
+      if (typeof fieldName === 'string') {
+        useDomainStore.getState().selectField(fieldName);
+      }
+      setActiveTab('entities');
+    },
+    [selectEntity, setActiveTab]
+  );
+
   return (
-    <div className="w-full h-full">
+    <div className="w-full h-full relative">
+      {Object.keys(entities).length === 0 && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+          <p className="text-sm text-muted-foreground text-center px-4">
+            No entities yet — add one in the Explorer or press Ctrl+K
+          </p>
+        </div>
+      )}
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={displayNodes}
+        edges={displayEdges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
@@ -88,7 +143,9 @@ export default function Canvas() {
         <MiniMap
           nodeColor={darkMode ? '#374151' : '#e5e7eb'}
           maskColor={darkMode ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)'}
-          style={{ background: darkMode ? '#1f2937' : '#f9fafb' }}
+          pannable={false}
+          zoomable={false}
+          style={{ background: darkMode ? '#1f2937' : '#f9fafb', width: 120, height: 84 }}
         />
       </ReactFlow>
     </div>

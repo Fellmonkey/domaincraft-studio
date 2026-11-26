@@ -70,7 +70,12 @@ export function buildCanvasElements(
           target: parsed.target,
           type: 'crowFoot',
           animated: false,
+          label: parsed.name,
+          labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+          labelBgStyle: { fill: 'hsl(var(--card))', fillOpacity: 0.85 },
+          labelBgPadding: [4, 2],
           data: {
+            fieldName: parsed.name,
             sourceCardinality: parsed.validations?.unique === 'true' ? 'one' : 'many',
             targetCardinality: parsed.isArray || parsed.validations?.many === 'true' ? 'many' : 'one',
           },
@@ -80,6 +85,19 @@ export function buildCanvasElements(
   }
 
   return { nodes, edges };
+}
+
+// Entities connected to `selected` by a relation edge in either direction.
+export function relationNeighbors(
+  edges: Array<{ source: string; target: string }>,
+  selected: string
+): Set<string> {
+  const neighbors = new Set<string>();
+  for (const e of edges) {
+    if (e.source === selected) neighbors.add(e.target);
+    if (e.target === selected) neighbors.add(e.source);
+  }
+  return neighbors;
 }
 
 export function entitiesDiffer(
