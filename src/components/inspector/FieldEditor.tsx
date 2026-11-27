@@ -1,7 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { Check, Pencil, X } from 'lucide-react';
 import { useDomainStore } from '@/stores/domain-store';
 import { SPECMETA, getFormatValidators } from '@/lib/specmeta';
 import { useFieldEditor } from '@/hooks/useFieldEditor';
+import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Checkbox from '@/components/ui/Checkbox';
@@ -14,7 +16,42 @@ import EnumConfig from './EnumConfig';
 export default function FieldEditor({ entityName, fieldName }: { entityName: string; fieldName: string }) {
   const enums = useDomainStore((s) => s.schema.enums);
   const allEntities = useDomainStore((s) => s.schema.entities);
-  const { localParsed, applyUpdate, updateValidation, setFormatValidator } = useFieldEditor(entityName, fieldName);
+  const { localParsed, applyUpdate, updateValidation, setFormatValidator, flushPending } = useFieldEditor(entityName, fieldName);
+  const renameField = useDomainStore((s) => s.renameField);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(fieldName);
+  const [renameError, setRenameError] = useState<string | null>(null);
+
+  const commitRename = useCallback(() => {
+    // Guard against a blur firing after a successful rename already applied:
+    // if the old key is gone from the store, this commit already happened.
+    const fresh = useDomainStore.getState();
+    if (fresh.schema.entities[entityName]?.fields[fieldName] === undefined) {
+      setRenaming(false);
+      return;
+    }
+    const next = draftName.trim();
+    if (next === fieldName) {
+      setRenaming(false);
+      setRenameError(null);
+      return;
+    }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(next)) {
+      setRenameError('Invalid identifier (letters, digits, underscore; must not start with a digit)');
+      return;
+    }
+    if (fresh.schema.entities[entityName]?.fields[next] !== undefined) {
+      setRenameError(`Field ${next} already exists`);
+      return;
+    }
+    flushPending();
+    if (renameField(entityName, fieldName, next)) {
+      setRenaming(false);
+      setRenameError(null);
+    } else {
+      setRenameError('Rename rejected');
+    }
+  }, [draftName, entityName, fieldName, flushPending, renameField]);
 
   const handleTypeChange = useCallback((newType: string) => {
     const next = {
@@ -53,7 +90,62 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
 
   return (
     <div className="space-y-3">
-      <span className="text-xs font-semibold uppercase text-muted-foreground">Field: {fieldName}</span>
+      <div className="flex items-center gap-1.5">
+        {renaming ? (
+          <>
+            <Input
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRename();
+                if (e.key === 'Escape') {
+                  setRenaming(false);
+                  setRenameError(null);
+                }
+              }}
+              onBlur={commitRename}
+              autoFocus
+            />
+            <Button variant="ghost" size="icon" onMouseDown={(e) => e.preventDefault()} onClick={commitRename} title="Confirm rename">
+              <Check size={12} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setRenaming(false);
+                setRenameError(null);
+              }}
+              title="Cancel"
+            >
+              <X size={12} />
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-xs font-semibold uppercase text-muted-foreground">Field: {fieldName}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                setDraftName(fieldName);
+                setRenameError(null);
+                setRenaming(true);
+              }}
+              title="Rename field (keeps data via old_name)"
+            >
+              <Pencil size={12} />
+            </Button>
+          </>
+        )}
+      </div>
+      {renameError && <p className="text-xs text-red-400">{renameError}</p>}
+      {!renaming && localParsed.validations['old_name'] && (
+        <p className="text-xs text-muted-foreground" title="old_name migration hint">
+          Renamed from <span className="font-mono">{localParsed.validations['old_name']}</span> — data-preserving migration
+        </p>
+      )}
 
       <Select
         label="Type"

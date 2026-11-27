@@ -93,7 +93,8 @@ export default function EntityInspector({ entityName }: { entityName: string }) 
         {!editingName && (
           <Button
             variant="ghost"
-            className="p-0.5 opacity-0 group-hover:opacity-100"
+            title={`Rename entity ${entityName}`}
+            className="p-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 transition-opacity"
             onClick={() => { setEditingName(true); setRenameValue(entityName); }}
           >
             <Pencil size={10} />
@@ -155,7 +156,7 @@ export default function EntityInspector({ entityName }: { entityName: string }) 
 
           {selectedField && fields[selectedField] && (
             <div className="mt-3 pt-3 border-t border-themed">
-              <FieldEditor entityName={entityName} fieldName={selectedField} />
+              <FieldEditor key={`${entityName}:${selectedField}`} entityName={entityName} fieldName={selectedField} />
             </div>
           )}
         </div>

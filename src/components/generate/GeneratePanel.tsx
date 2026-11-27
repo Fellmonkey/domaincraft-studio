@@ -1,0 +1,225 @@
+import { useMemo, useState } from 'react';
+import Editor from '@monaco-editor/react';
+import { AlertTriangle, Check, Copy, Download, X } from 'lucide-react';
+import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import { useDomainStore, exportYamlText } from '@/stores/domain-store';
+import { useUIStore } from '@/stores/ui-store';
+import { wasmGenerate, type GeneratedFile } from '@/lib/wasm-client';
+import { BRIDGE_OPTIONS, bridgeHasUnresolvedVersions } from '@/lib/bridge-options';
+import { downloadZip } from '@/lib/zip';
+import FileTree from './FileTree';
+import { useModalDialog } from '@/hooks/useModalDialog';
+
+// In-browser generation preview via the core WASM renderer (goGenerate).
+// Generation is synchronous and can take ~1s on first call per bridge, so it
+// runs only on explicit click, after a tick that lets the spinner paint.
+
+const PREVIEW_CAP = 200_000;
+
+function languageFor(path: string): string {
+  if (path.endsWith('.cs')) return 'csharp';
+  if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
+  if (path.endsWith('.json')) return 'json';
+  if (path.endsWith('.yaml') || path.endsWith('.yml')) return 'yaml';
+  if (path.endsWith('.md')) return 'markdown';
+  if (path.endsWith('.sql')) return 'sql';
+  if (path.endsWith('.csproj') || path.endsWith('.xml') || path.endsWith('.sln')) return 'xml';
+  if (path.endsWith('.html')) return 'html';
+  if (path.endsWith('.js')) return 'javascript';
+  return 'plaintext';
+}
+
+function sanitizeFilename(name: string): string {
+  return name.replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
+}
+
+export default function GeneratePanel() {
+  const setOpen = useUIStore((s) => s.setGeneratePanelOpen);
+  const panelOpen = useUIStore((s) => s.generatePanelOpen);
+  const { ref, dialogProps, close: closeDialog } = useModalDialog(() => setOpen(false), panelOpen);
+  const darkMode = useUIStore((s) => s.darkMode);
+  const [bridgeId, setBridgeId] = useState(BRIDGE_OPTIONS[0]!.id);
+  const [files, setFiles] = useState<GeneratedFile[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [cmdCopied, setCmdCopied] = useState(false);
+  const [generatedBridge, setGeneratedBridge] = useState('');
+  const [generatedVersion, setGeneratedVersion] = useState<number | null>(null);
+  const schemaVersion = useDomainStore((s) => s.schemaVersion);
+  const modelStale = files.length > 0 && generatedVersion !== null && schemaVersion !== generatedVersion;
+
+  const selected = useMemo(
+    () => files.find((f) => f.path === selectedPath) ?? null,
+    [files, selectedPath],
+  );
+  const totalBytes = useMemo(
+    () => files.reduce((sum, f) => sum + new TextEncoder().encode(f.content).length, 0),
+    [files],
+  );
+
+  const handleGenerate = () => {
+    setGenerating(true);
+    setError(null);
+    setTimeout(() => {
+      const s = useDomainStore.getState();
+      const yaml = exportYamlText(s);
+      const result = wasmGenerate(yaml, bridgeId);
+      setGenerating(false);
+      if (result === null) {
+        setError('WASM renderer unavailable. Rebuild the Studio WASM binary (make build-wasm-gui).');
+        setFiles([]);
+        setSelectedPath(null);
+        return;
+      }
+      if (result.error) {
+        setError(result.error);
+        setFiles([]);
+        setSelectedPath(null);
+        return;
+      }
+      setFiles(result.files);
+      setSelectedPath(result.files[0]?.path ?? null);
+      setGeneratedBridge(bridgeId);
+      setGeneratedVersion(useDomainStore.getState().schemaVersion);
+    }, 30);
+  };
+
+  const handleDownload = () => {
+    if (files.length === 0) return;
+    const project = sanitizeFilename(useDomainStore.getState().schema.project.name);
+    downloadZip(files, `${project}-${generatedBridge || bridgeId}.zip`);
+  };
+
+  const cliCommand = `domaincraft generate --domain domain.yaml --bridge ${bridgeId} --output ./generated`;
+
+  const handleCopyCommand = async () => {
+    try {
+      await navigator.clipboard.writeText(cliCommand);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = cliCommand;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCmdCopied(true);
+    setTimeout(() => setCmdCopied(false), 2000);
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      {...dialogProps}
+      aria-labelledby="generate-title"
+      style={{ color: 'hsl(var(--foreground))' }}
+      className="@container fixed inset-y-0 right-0 left-auto m-0 h-full w-[780px] max-w-[94vw] flex flex-col border-l border-themed bg-themed-card p-0 shadow-2xl"
+    >
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-themed">
+        <h2 id="generate-title" className="text-sm font-semibold">Generate preview</h2>
+        <span className="text-xs text-muted-foreground hidden sm:inline">rendered in-browser by the core WASM compiler</span>
+        <div className="flex-1" />
+        <Button variant="ghost" size="icon" onClick={closeDialog} title="Close">
+          <X size={16} />
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2 px-3 py-2 border-b border-themed">
+        <div className="w-64 max-w-full min-w-0">
+          <Select
+            label="Bridge"
+            value={bridgeId}
+            onChange={(e) => setBridgeId(e.target.value)}
+            disabled={generating}
+          >
+            {BRIDGE_OPTIONS.map((b) => (
+              <option key={b.id} value={b.id}>{b.label} ({b.id})</option>
+            ))}
+          </Select>
+        </div>
+        <Button onClick={handleGenerate} disabled={generating}>
+          {generating ? 'Generating…' : 'Generate'}
+        </Button>
+        <Button variant="ghost" onClick={handleDownload} disabled={files.length === 0} title="Download generated project as zip">
+          <Download size={14} /> Download .zip
+        </Button>
+        <span className="flex-1" />
+        {files.length > 0 && (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {files.length} files · {(totalBytes / 1024).toFixed(0)} KB
+            {modelStale && <span className="text-amber-500"> · model changed — regenerate</span>}
+          </span>
+        )}
+      </div>
+
+      {bridgeHasUnresolvedVersions(bridgeId) && (
+        <div className="px-3 py-2 text-xs border-b border-themed flex items-start gap-2">
+          <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
+          <div>
+            <span>
+              NuGet package versions are not resolved in the browser, so C# projects preview with empty
+              <span className="font-mono"> Version=&quot;&quot;</span> attributes. The CLI fills them in:
+            </span>
+            <span className="flex items-center gap-1 mt-1">
+              <code className="font-mono bg-themed-muted rounded px-1.5 py-0.5">{cliCommand}</code>
+              <Button variant="ghost" size="icon" onClick={handleCopyCommand} title="Copy CLI command">
+                {cmdCopied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+              </Button>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="px-3 py-2 text-xs border-b border-themed text-red-400 whitespace-pre-wrap break-words">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-col @min-[480px]:flex-row flex-1 min-h-0">
+        <div className="w-full @min-[480px]:w-72 shrink-0 border-b @min-[480px]:border-b-0 @min-[480px]:border-r border-themed overflow-y-auto max-h-44 @min-[480px]:max-h-none">
+          {files.length === 0 && !error && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              No generation yet. Pick a bridge and press Generate — files appear here as a tree.
+            </p>
+          )}
+          {files.length > 0 && (
+            <FileTree
+              key={`${generatedBridge}@${generatedVersion}`}
+              paths={files.map((f) => f.path)}
+              selectedPath={selectedPath}
+              onSelect={setSelectedPath}
+            />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          {selected ? (
+            selected.content.length > PREVIEW_CAP ? (
+              <p className="p-3 text-xs text-muted-foreground">
+                {selected.path} is {(selected.content.length / 1024).toFixed(0)} KB — too large to preview.
+                Download the zip to inspect it.
+              </p>
+            ) : (
+              <Editor
+                language={languageFor(selected.path)}
+                value={selected.content}
+                theme={darkMode ? 'vs-dark' : 'vs'}
+                options={{
+                  readOnly: true,
+                  minimap: { enabled: false },
+                  fontSize: 12,
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                }}
+              />
+            )
+          ) : files.length > 0 ? (
+            <p className="p-3 text-xs text-muted-foreground">Select a generated file to preview it.</p>
+          ) : null}
+        </div>
+      </div>
+    </dialog>
+  );
+}

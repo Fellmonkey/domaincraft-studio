@@ -28,16 +28,19 @@ export default function EntityList() {
         validate={(name) => !schema.entities[name]}
       />
 
-      <div className="relative">
-        <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="w-full pl-7 pr-2 py-1.5 text-xs rounded border bg-transparent"
-        />
-      </div>
+      {Object.keys(schema.entities).length > 0 && (
+        <div className="relative">
+          <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search..."
+            aria-label="Search entities"
+            className="w-full pl-7 pr-2 py-1.5 text-xs rounded border bg-transparent"
+          />
+        </div>
+      )}
 
       <div className="space-y-0.5">
         {entityNames.map((name) => {
