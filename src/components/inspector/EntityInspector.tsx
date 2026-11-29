@@ -5,7 +5,7 @@ import PermissionMatrix from '@/components/permissions/PermissionMatrix';
 import SeedEditor from '@/components/seed/SeedEditor';
 import IndexEditor from '@/components/explorer/IndexEditor';
 import { Pencil } from 'lucide-react';
-import { getFeatureOptions, type FeatureId } from '@/lib/features';
+import { featureInjectedFields, getFeatureOptions, type FeatureId } from '@/lib/features';
 import { featureIcons } from '@/lib/feature-icons';
 import TabBar from '@/components/ui/TabBar';
 import AddItem from '@/components/ui/AddItem';
@@ -153,6 +153,25 @@ export default function EntityInspector({ entityName }: { entityName: string }) 
               />
             ))}
           </div>
+
+          {featureInjectedFields(entity).length > 0 && (
+            <div className="space-y-0.5 pt-1">
+              <span className="text-[11px] font-semibold uppercase text-muted-foreground">
+                Injected by features
+              </span>
+              {featureInjectedFields(entity).map((f) => (
+                <div
+                  key={f.name}
+                  className="flex items-center gap-2 px-2 py-1 text-xs text-muted-foreground"
+                  title={`Injected by ${f.feature} — managed by the generator, not editable`}
+                >
+                  <span className="font-medium">{f.name}</span>
+                  <span>{f.type} · {f.dbColumn}</span>
+                  <span className="ml-auto text-[10px]">via {f.feature}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {selectedField && fields[selectedField] && (
             <div className="mt-3 pt-3 border-t border-themed">

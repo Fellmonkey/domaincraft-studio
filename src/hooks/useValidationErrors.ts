@@ -1,23 +1,27 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useDomainStore } from '@/stores/domain-store';
-import { validateDomainSchema, type ValidationError } from '@/lib/validator';
+import { useDomainStore, exportYamlText } from '@/stores/domain-store';
+import { validateYamlText, type ValidationError } from '@/lib/validator';
 
 export function useValidationErrors() {
   const schemaVersion = useDomainStore((s) => s.schemaVersion);
+  const yamlText = useDomainStore((s) => s.yamlText);
   const [errors, setErrors] = useState<ValidationError[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
-      const schema = useDomainStore.getState().schema;
-      const result = validateDomainSchema(schema);
+      // Validate the freshest text (pending editor text wins over the
+      // serialized schema), so syntax/strict-key errors surface while
+      // typing instead of after the 500ms schema sync — or never, when
+      // the text fails to parse into a schema at all.
+      const result = validateYamlText(exportYamlText(useDomainStore.getState()));
       if (!cancelled) setErrors(result);
     }, 500);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [schemaVersion]);
+  }, [schemaVersion, yamlText]);
 
   const { hardErrors, warnings } = useMemo(() => {
     const hard: ValidationError[] = [];
@@ -28,5 +32,5 @@ export function useValidationErrors() {
     return { hardErrors: hard, warnings: warn };
   }, [errors]);
 
-  return { errors, hardErrors, warnings };
+  return { hardErrors, warnings, errors };
 }

@@ -3,10 +3,13 @@ import Editor from '@monaco-editor/react';
 import { AlertTriangle, Check, Copy, Download, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
+import Checkbox from '@/components/ui/Checkbox';
+import { SPECMETA } from '@/lib/specmeta';
+import { copyText } from '@/lib/clipboard';
 import { useDomainStore, exportYamlText } from '@/stores/domain-store';
 import { useUIStore } from '@/stores/ui-store';
 import { wasmGenerate, type GeneratedFile } from '@/lib/wasm-client';
-import { BRIDGE_OPTIONS, bridgeHasUnresolvedVersions } from '@/lib/bridge-options';
+import { BRIDGE_OPTIONS } from '@/lib/bridge-options';
 import { downloadZip } from '@/lib/zip';
 import FileTree from './FileTree';
 import { useModalDialog } from '@/hooks/useModalDialog';
@@ -46,7 +49,11 @@ export default function GeneratePanel() {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [cmdCopied, setCmdCopied] = useState(false);
   const [generatedBridge, setGeneratedBridge] = useState('');
+  const [generatedWithAdmin, setGeneratedWithAdmin] = useState(false);
   const [generatedVersion, setGeneratedVersion] = useState<number | null>(null);
+  const [genWarnings, setGenWarnings] = useState<string[]>([]);
+  const [selectedAddons, setSelectedAddons] = useState<ReadonlySet<string>>(new Set());
+  const [withAdmin, setWithAdmin] = useState(false);
   const schemaVersion = useDomainStore((s) => s.schemaVersion);
   const modelStale = files.length > 0 && generatedVersion !== null && schemaVersion !== generatedVersion;
 
@@ -62,10 +69,20 @@ export default function GeneratePanel() {
   const handleGenerate = () => {
     setGenerating(true);
     setError(null);
+    setGenWarnings([]);
     setTimeout(() => {
       const s = useDomainStore.getState();
       const yaml = exportYamlText(s);
-      const result = wasmGenerate(yaml, bridgeId);
+      const options = {
+        ...(selectedAddons.size > 0 ? { addons: [...selectedAddons] } : {}),
+        ...(withAdmin && bridgeId !== 'admin-alpine' ? { admin: 'admin-alpine' } : {}),
+      };
+      const result = wasmGenerate(
+        yaml,
+        bridgeId,
+        undefined,
+        Object.keys(options).length > 0 ? options : undefined,
+      );
       setGenerating(false);
       if (result === null) {
         setError('WASM renderer unavailable. Rebuild the Studio WASM binary (make build-wasm-gui).');
@@ -82,6 +99,8 @@ export default function GeneratePanel() {
       setFiles(result.files);
       setSelectedPath(result.files[0]?.path ?? null);
       setGeneratedBridge(bridgeId);
+      setGeneratedWithAdmin(withAdmin && bridgeId !== 'admin-alpine');
+      setGenWarnings(result.warnings ?? []);
       setGeneratedVersion(useDomainStore.getState().schemaVersion);
     }, 30);
   };
@@ -89,24 +108,27 @@ export default function GeneratePanel() {
   const handleDownload = () => {
     if (files.length === 0) return;
     const project = sanitizeFilename(useDomainStore.getState().schema.project.name);
-    downloadZip(files, `${project}-${generatedBridge || bridgeId}.zip`);
+    downloadZip(files, `${project}-${generatedBridge || bridgeId}${generatedWithAdmin ? '+admin' : ''}.zip`);
   };
 
-  const cliCommand = `domaincraft generate --domain domain.yaml --bridge ${bridgeId} --output ./generated`;
+  const cliCommand =
+    `domaincraft generate --domain domain.yaml --bridge ${bridgeId} --output ./generated` +
+    (selectedAddons.size > 0 ? ` --addons ${[...selectedAddons].join(',')}` : '') +
+    (withAdmin && bridgeId !== 'admin-alpine' ? ' --admin' : '');
 
   const handleCopyCommand = async () => {
-    try {
-      await navigator.clipboard.writeText(cliCommand);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = cliCommand;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
+    await copyText(cliCommand);
     setCmdCopied(true);
     setTimeout(() => setCmdCopied(false), 2000);
+  };
+
+  const toggleAddon = (name: string, checked: boolean) => {
+    setSelectedAddons((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(name);
+      else next.delete(name);
+      return next;
+    });
   };
 
   return (
@@ -139,6 +161,23 @@ export default function GeneratePanel() {
             ))}
           </Select>
         </div>
+        <div className="flex flex-wrap items-center gap-3 pb-1">
+          {SPECMETA.addons.map((addon) => (
+            <Checkbox
+              key={addon}
+              checked={selectedAddons.has(addon)}
+              onChange={(checked) => toggleAddon(addon, checked)}
+              label={addon}
+            />
+          ))}
+          {bridgeId !== 'admin-alpine' && (
+            <Checkbox
+              checked={withAdmin}
+              onChange={setWithAdmin}
+              label="also admin panel"
+            />
+          )}
+        </div>
         <Button onClick={handleGenerate} disabled={generating}>
           {generating ? 'Generating…' : 'Generate'}
         </Button>
@@ -154,13 +193,13 @@ export default function GeneratePanel() {
         )}
       </div>
 
-      {bridgeHasUnresolvedVersions(bridgeId) && (
+      {bridgeId.startsWith('csharp') && (
         <div className="px-3 py-2 text-xs border-b border-themed flex items-start gap-2">
           <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
           <div>
             <span>
-              NuGet package versions are not resolved in the browser, so C# projects preview with empty
-              <span className="font-mono"> Version=&quot;&quot;</span> attributes. The CLI fills them in:
+              NuGet versions here are pinned from an embedded fallback set and may lag the latest.
+              The CLI resolves latest:
             </span>
             <span className="flex items-center gap-1 mt-1">
               <code className="font-mono bg-themed-muted rounded px-1.5 py-0.5">{cliCommand}</code>
@@ -176,6 +215,14 @@ export default function GeneratePanel() {
         <div className="px-3 py-2 text-xs border-b border-themed text-red-400 whitespace-pre-wrap break-words">
           {error}
         </div>
+      )}
+
+      {genWarnings.length > 0 && (
+        <ul className="px-3 py-2 text-xs border-b border-themed text-amber-500 space-y-0.5">
+          {genWarnings.map((w, i) => (
+            <li key={i}>⚠ {w}</li>
+          ))}
+        </ul>
       )}
 
       <div className="flex flex-col @min-[480px]:flex-row flex-1 min-h-0">

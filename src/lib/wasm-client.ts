@@ -1,4 +1,4 @@
-import { isWasmReady, wasmGenerateAvailable } from './wasm-loader';
+import { isWasmReady, wasmGenerateAvailable, wasmImportAvailable } from './wasm-loader';
 
 export interface WasmParsedField {
   Name: string;
@@ -65,7 +65,7 @@ export interface WasmRawSchema {
     type: string;
     entity?: string;
     roles?: string[];
-    endpoints?: { login?: boolean; register?: boolean; me?: boolean };
+    endpoints?: { login?: boolean; register?: boolean; me?: boolean; setup?: boolean };
   };
   apiStyle?: string;
   entities: Record<string, WasmRawEntity>;
@@ -139,6 +139,7 @@ function validateWasmAuthEndpoints(raw: unknown): NonNullable<WasmRawSchema['aut
   if (typeof raw.login === 'boolean') endpoints.login = raw.login;
   if (typeof raw.register === 'boolean') endpoints.register = raw.register;
   if (typeof raw.me === 'boolean') endpoints.me = raw.me;
+  if (typeof raw.setup === 'boolean') endpoints.setup = raw.setup;
   return Object.keys(endpoints).length > 0 ? endpoints : undefined;
 }
 
@@ -207,6 +208,12 @@ export interface GeneratedFile {
 export interface WasmGenerateResult {
   files: GeneratedFile[];
   error?: string;
+  warnings?: string[];
+}
+
+export interface WasmGenerateOptions {
+  addons?: string[];
+  admin?: string;
 }
 
 // Renders the model through the embedded bridges entirely in-browser.
@@ -217,13 +224,22 @@ export function wasmGenerate(
   yamlText: string,
   bridgeRef: string,
   packages?: Record<string, string>,
+  options?: WasmGenerateOptions,
 ): WasmGenerateResult | null {
   if (!isWasmReady() || !wasmGenerateAvailable()) return null;
   try {
-    const raw = window.goGenerate!(yamlText, bridgeRef, packages ? JSON.stringify(packages) : '');
+    const raw = window.goGenerate!(
+      yamlText,
+      bridgeRef,
+      packages ? JSON.stringify(packages) : '',
+      options ? JSON.stringify(options) : '',
+    );
     const result: unknown = JSON.parse(raw);
     if (!isRecord(result)) return { files: [], error: 'WASM generation returned a malformed result' };
     const error = typeof result.error === 'string' ? result.error : undefined;
+    const warnings = Array.isArray(result.warnings)
+      ? result.warnings.filter((w): w is string => typeof w === 'string')
+      : undefined;
     const rawFiles = Array.isArray(result.files) ? result.files : [];
     const files: GeneratedFile[] = [];
     for (const f of rawFiles) {
@@ -231,9 +247,36 @@ export function wasmGenerate(
         files.push({ path: f.path, content: f.content });
       }
     }
-    return { files, error };
+    return { files, error, warnings };
   } catch (e) {
     console.error('WASM generation failed:', e);
     return { files: [], error: e instanceof Error ? e.message : 'WASM generation failed' };
+  }
+}
+
+export interface WasmImportResult {
+  yaml?: string;
+  warnings: string[];
+  error?: string;
+}
+
+// Converts a Prisma schema via the core importer (goImportPrisma). Returns
+// null only when the WASM export is unavailable (degraded build).
+export function wasmImportPrisma(prismaText: string, projectName: string): WasmImportResult | null {
+  if (!isWasmReady() || !wasmImportAvailable()) return null;
+  try {
+    const raw = window.goImportPrisma!(prismaText, projectName);
+    const result: unknown = JSON.parse(raw);
+    if (!isRecord(result)) return { warnings: [], error: 'WASM import returned a malformed result' };
+    return {
+      yaml: typeof result.yaml === 'string' ? result.yaml : undefined,
+      warnings: Array.isArray(result.warnings)
+        ? result.warnings.filter((w): w is string => typeof w === 'string')
+        : [],
+      error: typeof result.error === 'string' ? result.error : undefined,
+    };
+  } catch (e) {
+    console.error('WASM Prisma import failed:', e);
+    return { warnings: [], error: e instanceof Error ? e.message : 'WASM Prisma import failed' };
   }
 }

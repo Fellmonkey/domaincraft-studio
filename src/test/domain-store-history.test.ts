@@ -208,12 +208,29 @@ describe('domain-store sync invariants', () => {
     expect(useDomainStore.getState().canRedo).toBe(false);
   });
 
+  it('applyExternalYaml applies verbatim, is undoable and marks saved', () => {
+    const s = useDomainStore.getState();
+    s.updateProject({ name: 'Before' });
+    vi.advanceTimersByTime(1000);
+    const ok = useDomainStore.getState().applyExternalYaml('project:\n  name: Agent\nentities: {}\n');
+    expect(ok).toBe(true);
+    const applied = useDomainStore.getState();
+    expect(applied.schema.project.name).toBe('Agent');
+    expect(applied.yamlText).toBe('project:\n  name: Agent\nentities: {}\n');
+    expect(applied.schemaVersion).toBe(applied.savedSchemaVersion);
+    useDomainStore.getState().undo();
+    expect(useDomainStore.getState().schema.project.name).toBe('Before');
+  });
+
   it('coalescing is per-source: yaml sync right after a gui edit still pushes', () => {
+    // Burn any suppression flag left by a previous test's undo.
+    useDomainStore.getState().syncFromYaml();
+    const base = useDomainStore.getState().past.length;
     const s = useDomainStore.getState();
     s.updateProject({ name: 'GuiEdit' });
-    expect(useDomainStore.getState().past.length).toBe(1);
+    expect(useDomainStore.getState().past.length).toBe(base + 1);
     useDomainStore.getState().setYamlText('project:\n  name: YamlEdit\nentities: {}\n');
     useDomainStore.getState().syncFromYaml();
-    expect(useDomainStore.getState().past.length).toBe(2);
+    expect(useDomainStore.getState().past.length).toBe(base + 2);
   });
 });

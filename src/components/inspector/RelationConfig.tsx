@@ -22,9 +22,14 @@ export default function RelationConfig({ parsed, entities, onUpdate }: RelationC
         ))}
       </Select>
       <Checkbox
-        checked={parsed.isArray || false}
-        onChange={(checked) => onUpdate({ isArray: checked })}
-        label="One-to-many"
+        checked={parsed.validations.many === 'true'}
+        onChange={(checked) => {
+          const validations = { ...parsed.validations };
+          if (checked) validations.many = 'true';
+          else delete validations.many;
+          onUpdate({ validations });
+        }}
+        label="Many-to-many ([many])"
       />
     </>
   );

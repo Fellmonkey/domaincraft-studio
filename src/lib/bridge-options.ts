@@ -16,9 +16,6 @@ export const BRIDGE_OPTIONS: BridgeOption[] = [
   { id: 'appwrite', label: 'Appwrite schema', description: 'appwrite.config.json for TablesDB' },
 ];
 
-// C# projects reference NuGet package versions that the browser cannot
-// resolve offline; RenderMemory leaves them empty (Version=""). The panel
-// warns and offers the equivalent CLI command, which fills versions in.
-export function bridgeHasUnresolvedVersions(bridgeId: string): boolean {
-  return bridgeId.startsWith('csharp');
-}
+// C# package versions in the browser come from the core's pinned fallback
+// set (regenerated at release time); the panel notes they may lag latest
+// NuGet and offers the equivalent CLI command.

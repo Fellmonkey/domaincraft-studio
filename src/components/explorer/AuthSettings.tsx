@@ -48,7 +48,7 @@ export default function AuthSettings() {
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Endpoints</span>
             <div className="flex gap-3">
-              {(['login', 'register', 'me'] as const).map((ep) => (
+              {(['login', 'register', 'me', 'setup'] as const).map((ep) => (
                 <Checkbox
                   key={ep}
                   checked={auth?.endpoints?.[ep] !== false}

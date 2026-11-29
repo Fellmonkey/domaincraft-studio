@@ -32,6 +32,7 @@ interface DomainState {
   redo: () => void;
   markSaved: (yamlText: string, schemaVersion: number, savedAt: number) => void;
   restoreFromYaml: (text: string) => boolean;
+  applyExternalYaml: (text: string) => boolean;
   renameField: (entityName: string, oldName: string, newName: string) => boolean;
 
   setSchema: (schema: DomainSchema) => void;
@@ -256,6 +257,37 @@ export const useDomainStore = create<DomainState>((set, get) => {
         future: [],
         canUndo: false,
         canRedo: false,
+        selectedEntity: null,
+        selectedField: null,
+        savedYamlText: text,
+        savedSchemaVersion: version,
+      });
+      return true;
+    },
+
+    // Like restoreFromYaml, but records history first so an imported model
+    // (agent reply, Prisma paste) can be undone back to the previous model.
+    applyExternalYaml: (text) => {
+      let result: ReturnType<typeof parseDomainYaml>;
+      try {
+        result = parseDomainYaml(text);
+      } catch (e) {
+        console.error('Failed to apply external YAML:', e);
+        return false;
+      }
+      if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
+      lastPushAt = 0;
+      lastPushSource = '';
+      pushHistory('external');
+      const version = get().schemaVersion + 1;
+      set({
+        schema: result.schema,
+        yamlText: text,
+        lastChangeSource: 'gui',
+        historyEpoch: get().historyEpoch + 1,
+        yamlPendingSync: false,
+        fieldOrder: result.fieldOrder,
+        schemaVersion: version,
         selectedEntity: null,
         selectedField: null,
         savedYamlText: text,

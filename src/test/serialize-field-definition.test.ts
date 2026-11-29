@@ -117,6 +117,8 @@ describe('serializeFieldDefinition', () => {
       'decimal [required, gte:0, lte:1000]',
       'boolean [default:true]',
       'text [min:10, max:5000]',
+      'relation(Tag) [many]',
+      'relation(User) [optional, on_delete:set_null]',
     ];
 
     for (const def of definitions) {

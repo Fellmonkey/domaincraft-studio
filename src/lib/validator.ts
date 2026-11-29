@@ -9,17 +9,10 @@ export interface ValidationError {
   warning: boolean;
 }
 
-export function validateDomainSchema(schema: DomainSchema): ValidationError[] {
-  if (!isWasmReady()) return [];
-  return validateWithWasm(schema);
-}
-
-function validateWithWasm(schema: DomainSchema): ValidationError[] {
+function mapWasmErrors(yamlText: string): ValidationError[] | null {
   try {
-    const yamlText = serializeDomainYaml(schema);
     const result = wasmValidate(yamlText);
-    if (!result) return [];
-
+    if (!result) return null;
     return result.errors.map((e) => ({
       path: e.entity
         ? e.field
@@ -31,6 +24,20 @@ function validateWithWasm(schema: DomainSchema): ValidationError[] {
     }));
   } catch (e) {
     console.error('WASM validation error:', e);
-    return [];
+    return null;
   }
+}
+
+// Validates the schema's serialized form (GUI-sourced state).
+export function validateDomainSchema(schema: DomainSchema): ValidationError[] {
+  if (!isWasmReady()) return [];
+  return mapWasmErrors(serializeDomainYaml(schema)) ?? [];
+}
+
+// Validates raw editor text: surface syntax errors and strict-key errors
+// exactly as typed, instead of validating a re-serialized stale schema
+// (which made broken YAML look valid while typing).
+export function validateYamlText(yamlText: string): ValidationError[] {
+  if (!isWasmReady()) return [];
+  return mapWasmErrors(yamlText) ?? [];
 }

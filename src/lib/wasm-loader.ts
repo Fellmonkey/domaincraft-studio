@@ -13,7 +13,8 @@ declare global {
     goParseDomain?: (yamlText: string) => string;
     goSpecmeta?: () => string;
     goVersion?: () => string;
-    goGenerate?: (yamlText: string, bridgeRef: string, packagesJSON?: string) => string;
+    goGenerate?: (yamlText: string, bridgeRef: string, packagesJSON?: string, optionsJSON?: string) => string;
+    goImportPrisma?: (prismaText: string, projectName?: string) => string;
   }
 }
 
@@ -68,4 +69,8 @@ export function getWasmVersion(): string | null {
 // export simply has no goGenerate, and generation UI must degrade.
 export function wasmGenerateAvailable(): boolean {
   return typeof window !== 'undefined' && typeof window.goGenerate === 'function';
+}
+
+export function wasmImportAvailable(): boolean {
+  return typeof window !== 'undefined' && typeof window.goImportPrisma === 'function';
 }

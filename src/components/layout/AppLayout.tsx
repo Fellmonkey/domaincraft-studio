@@ -11,6 +11,8 @@ import ValidationErrors from './ValidationErrors';
 import ApiSurface from '@/components/api/ApiSurface';
 import StarterPicker from '@/components/starter/StarterPicker';
 import EntitySearch from '@/components/search/EntitySearch';
+import AgentPanel from '@/components/agent/AgentPanel';
+import SnapshotsPanel from '@/components/snapshots/SnapshotsPanel';
 import { useUndoRedo } from '@/hooks/useUndoRedo';
 import { useEntitySearchHotkey } from '@/hooks/useEntitySearch';
 
@@ -135,6 +137,8 @@ export default function AppLayout() {
         </Suspense>
         {searchOpen && <EntitySearch />}
         {starterOpen && <StarterPicker />}
+        <AgentPanel />
+        <SnapshotsPanel />
       </div>
     </ReactFlowProvider>
   );

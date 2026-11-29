@@ -16,7 +16,7 @@ export default function CacheSettings() {
         checked={cache?.enabled || false}
         onChange={(checked) =>
           updateProject({
-            cache: { enabled: checked, ...(cache || {}) },
+            cache: { ...(cache || {}), enabled: checked },
           })
         }
         label="Enable cache"

@@ -64,6 +64,7 @@ const FIELD_CASES: Array<{ def: string; name: string }> = [
   { name: 'roles', def: 'array(string) [required]' },
   { name: 'balance', def: 'decimal [required, readonly, gte:0]' },
   { name: 'name', def: 'string [required, old_name:title]' },
+  { name: 'tags', def: 'relation(Tag) [many]' },
 ];
 
 describe('WASM fallback parity', () => {

@@ -51,7 +51,7 @@ export function clearAutosave(storage: Storage | undefined = safeStorage()): voi
   }
 }
 
-function safeStorage(): Storage | undefined {
+export function safeStorage(): Storage | undefined {
   try {
     return typeof localStorage !== 'undefined' ? localStorage : undefined;
   } catch {

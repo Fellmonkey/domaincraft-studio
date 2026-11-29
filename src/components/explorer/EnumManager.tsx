@@ -5,6 +5,7 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import AddItem from '@/components/ui/AddItem';
+import { toDatabaseColumnName } from '@/lib/textutil';
 
 const EMPTY_ENUMS: Record<string, string[]> = {};
 
@@ -46,6 +47,7 @@ export default function EnumManager() {
               <Button
                 variant="destructive"
                 size="icon"
+                title={`Delete enum ${name}`}
                 onClick={() => removeEnum(name)}
               >
                 <Trash2 size={12} />
@@ -53,21 +55,33 @@ export default function EnumManager() {
             </div>
 
             <div className="flex flex-wrap gap-1">
-              {values.map((val) => (
-                <span
-                  key={val}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-full bg-muted"
-                >
-                  {val}
-                  <Button
-                    variant="destructive"
-                    className="p-0.5 hover:text-destructive"
-                    onClick={() => handleRemoveValue(name, val)}
+              {values.map((val) => {
+                const wire = toDatabaseColumnName(val);
+                const collides = values.some((v) => v !== val && toDatabaseColumnName(v) === wire);
+                return (
+                  <span
+                    key={val}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-full bg-muted"
+                    title={wire !== val ? `Wire value: ${wire}` : undefined}
                   >
-                    <X size={10} />
-                  </Button>
-                </span>
-              ))}
+                    {val}
+                    {wire !== val.toLowerCase() && (
+                      <span className="text-muted-foreground">→ {wire}</span>
+                    )}
+                    {collides && (
+                      <span className="text-amber-500" title={`Wire value "${wire}" collides with another value`}>⚠</span>
+                    )}
+                    <Button
+                      variant="destructive"
+                      title={`Remove value ${val}`}
+                      className="p-0.5 hover:text-destructive"
+                      onClick={() => handleRemoveValue(name, val)}
+                    >
+                      <X size={10} />
+                    </Button>
+                  </span>
+                );
+              })}
             </div>
 
             <div className="flex gap-1">

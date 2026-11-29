@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useDomainStore } from '@/stores/domain-store';
-import { getFormatValidators } from '@/lib/specmeta';
+import { toggleFormatValidator } from '@/lib/field-def-helpers';
 import { parseFieldDefinition, serializeFieldDefinition } from '@/lib/yaml-parser';
 import type { ParsedField } from '@/types/domain';
 import { useDebouncedCallback } from './useDebouncedCallback';
@@ -60,12 +60,13 @@ export function useFieldEditor(entityName: string, fieldName: string) {
 
   const updateValidation = useCallback((key: string, value: string | null) => {
     setLocalParsed(prev => {
-      const next = { ...prev };
+      const validations = { ...prev.validations };
       if (value === null) {
-        delete next.validations[key];
+        delete validations[key];
       } else {
-        next.validations[key] = value;
+        validations[key] = value;
       }
+      const next = { ...prev, validations };
       scheduleUpdate(next);
       return next;
     });
@@ -73,13 +74,7 @@ export function useFieldEditor(entityName: string, fieldName: string) {
 
   const setFormatValidator = useCallback((key: string) => {
     setLocalParsed(prev => {
-      const next = { ...prev };
-      if (next.validations[key] === 'true') {
-        delete next.validations[key];
-      } else {
-        getFormatValidators().forEach((fv) => delete next.validations[fv]);
-        next.validations[key] = 'true';
-      }
+      const next = { ...prev, validations: toggleFormatValidator(prev.validations, key) };
       scheduleUpdate(next);
       return next;
     });

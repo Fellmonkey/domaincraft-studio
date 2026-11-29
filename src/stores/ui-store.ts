@@ -11,6 +11,8 @@ interface UIState {
   generatePanelOpen: boolean;
   starterOpen: boolean;
   searchOpen: boolean;
+  agentPanelOpen: boolean;
+  snapshotsOpen: boolean;
   layoutDirection: 'TB' | 'LR';
   setViewMode: (mode: ViewMode) => void;
   toggleLeftPanel: () => void;
@@ -20,6 +22,8 @@ interface UIState {
   setGeneratePanelOpen: (open: boolean) => void;
   setStarterOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
+  setAgentPanelOpen: (open: boolean) => void;
+  setSnapshotsOpen: (open: boolean) => void;
   setLayoutDirection: (dir: 'TB' | 'LR') => void;
   setLeftPanelOpen: (open: boolean) => void;
   setRightPanelOpen: (open: boolean) => void;
@@ -36,6 +40,8 @@ export const useUIStore = create<UIState>((set) => ({
   // restore landed, so returning users never see it flash.
   starterOpen: false,
   searchOpen: false,
+  agentPanelOpen: false,
+  snapshotsOpen: false,
   layoutDirection: 'TB',
 
   setViewMode: (mode) => set({ viewMode: mode }),
@@ -46,6 +52,8 @@ export const useUIStore = create<UIState>((set) => ({
   setGeneratePanelOpen: (open) => set({ generatePanelOpen: open }),
   setStarterOpen: (open) => set({ starterOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),
+  setAgentPanelOpen: (open) => set({ agentPanelOpen: open }),
+  setSnapshotsOpen: (open) => set({ snapshotsOpen: open }),
   setLayoutDirection: (dir) => set({ layoutDirection: dir }),
   setLeftPanelOpen: (open) => set({ leftPanelOpen: open }),
   setRightPanelOpen: (open) => set({ rightPanelOpen: open }),

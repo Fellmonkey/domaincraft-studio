@@ -25,6 +25,28 @@ export interface FeatureOption extends FeatureConfig {
 // not known yet gets a safe fallback label/color.
 const FALLBACK_CONFIG: FeatureConfig = { label: 'Feature', color: 'bg-gray-500' };
 
+export interface InjectedField {
+  name: string;
+  type: string;
+  dbColumn: string;
+  feature: string;
+}
+
+// Fields the parser injects for enabled features (audit timestamps etc.).
+// A user-declared field with the same name wins and is excluded here.
+export function featureInjectedFields(entity: EntityDefinition): InjectedField[] {
+  const features = new Set<string>(entity.features ?? []);
+  return Object.entries(SPECMETA.featureFieldDefs)
+    .filter(([name, def]) => features.has(def.feature) && !(name in entity.fields))
+    .map(([name, def]) => ({
+      name,
+      type: def.type,
+      dbColumn: def.dbColumn,
+      feature: def.feature,
+    }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 export function getFeatureOptions(): FeatureOption[] {
   return SPECMETA.features.map((id) => ({
     id: id as FeatureId,

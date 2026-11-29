@@ -116,11 +116,39 @@ function wasmSchemaToDomain(ws: WasmRawSchema): ParseDomainResult {
   };
 }
 
+// The core parser materializes project section defaults on every parse
+// (DomainCraft/internal/parser/models.go:537-578). Writing them back would
+// bloat exported YAML with phantom settings the user never chose. Strip a
+// section only on EXACT full equality with the materialized default
+// (ignoring undefined-valued keys) — subset stripping could flip semantics
+// (e.g. versioning without `enabled` parses as disabled).
+const PROJECT_SECTION_DEFAULTS: Record<string, Record<string, unknown>> = {
+  deploy: { domain: 'localhost', port: 8080 },
+  versioning: { enabled: true, default_version: '1.0' },
+  rate_limit: { enabled: true, policy: 'fixed', permit_limit: 100, window_seconds: 60 },
+  pagination: { default_page_size: 20, max_page_size: 200 },
+};
+
+function stripPhantomDefaults(project: DomainSchema['project']): DomainSchema['project'] {
+  const clone: Record<string, unknown> = { ...project };
+  for (const [key, defaults] of Object.entries(PROJECT_SECTION_DEFAULTS)) {
+    const section = clone[key] as Record<string, unknown> | undefined;
+    if (!section || typeof section !== 'object') continue;
+    const defined = Object.fromEntries(Object.entries(section).filter(([, v]) => v !== undefined));
+    const keys = Object.keys(defined);
+    const exact =
+      keys.length === Object.keys(defaults).length &&
+      keys.every((k) => defined[k] === defaults[k]);
+    if (exact) delete clone[key];
+  }
+  return clone as unknown as DomainSchema['project'];
+}
+
 export function serializeDomainYaml(schema: DomainSchema, fieldOrder?: Record<string, string[]>): string {
   const authTypeSet = new Set(SPECMETA.authTypes);
   const apiStyleSet = new Set(SPECMETA.apiStyles);
 
-  const raw: Record<string, unknown> = { project: schema.project };
+  const raw: Record<string, unknown> = { project: stripPhantomDefaults(schema.project) };
   if (schema.database) raw.database = schema.database;
   if (schema.auth) {
     raw.auth = {

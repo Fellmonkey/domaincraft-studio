@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 import { useDomainStore } from '@/stores/domain-store';
-import { SPECMETA, getFormatValidators } from '@/lib/specmeta';
+import { SPECMETA } from '@/lib/specmeta';
+import { pruneValidationsOnTypeChange } from '@/lib/field-def-helpers';
 import { useFieldEditor } from '@/hooks/useFieldEditor';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -58,18 +59,14 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
       ...localParsed,
       type: newType,
       target: ['relation', 'enum'].includes(newType) ? localParsed.target : undefined,
-      validations: { ...localParsed.validations },
+      isArray: newType === 'relation' ? undefined : localParsed.isArray,
+      validations: pruneValidationsOnTypeChange(
+        localParsed.validations,
+        newType,
+        SPECMETA.stringFieldTypes,
+        SPECMETA.numericFieldTypes,
+      ),
     };
-    if (!SPECMETA.stringFieldTypes.includes(newType)) {
-      for (const key of [...getFormatValidators(), 'min', 'max', 'regex']) {
-        delete next.validations[key];
-      }
-    }
-    if (!SPECMETA.numericFieldTypes.includes(newType)) {
-      for (const key of SPECMETA.numericValidationModifiers) {
-        delete next.validations[key];
-      }
-    }
     applyUpdate(next);
   }, [localParsed, applyUpdate]);
 
@@ -223,10 +220,28 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
         )}
 
         {isNumeric && (
-          <NumericBoundEditor
-            validations={localParsed.validations}
-            onValidationChange={updateValidation}
-          />
+          <>
+            <NumericBoundEditor
+              validations={localParsed.validations}
+              onValidationChange={updateValidation}
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <Input
+                label="min value"
+                type="number"
+                value={localParsed.validations['min'] || ''}
+                onChange={(e) => updateValidation('min', e.target.value || null)}
+                placeholder="0"
+              />
+              <Input
+                label="max value"
+                type="number"
+                value={localParsed.validations['max'] || ''}
+                onChange={(e) => updateValidation('max', e.target.value || null)}
+                placeholder="255"
+              />
+            </div>
+          </>
         )}
 
         <div>
@@ -255,7 +270,7 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
           >
             <option value="">None</option>
             {SPECMETA.onDeleteValues.map((val) => {
-              const disabledSetNull = val === 'set_null' && localParsed.validations['required'] === 'true';
+              const disabledSetNull = val === 'set_null' && localParsed.validations['optional'] !== 'true';
               return (
                 <option key={val} value={val} disabled={disabledSetNull} title={disabledSetNull ? `on_delete:set_null only works on optional relation fields` : undefined}>
                   {val}{disabledSetNull ? ' (requires optional)' : ''}

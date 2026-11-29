@@ -24,11 +24,14 @@ import {
   FilePlus2,
   MoveHorizontal,
   MoveVertical,
+  Bot,
+  History,
 } from 'lucide-react';
 import { useState } from 'react';
 import { exportYaml, importYaml } from '@/lib/file-io';
 import { getWasmVersion, wasmGenerateAvailable } from '@/lib/wasm-loader';
 import { SHARE_HASH_PREFIX, encodeShare, shareSupported } from '@/lib/share-link';
+import { createSnapshot } from '@/lib/snapshots';
 import Button from '@/components/ui/Button';
 
 const viewModes = [
@@ -75,6 +78,8 @@ export default function Toolbar() {
   const [linkCopied, setLinkCopied] = useState(false);
 
   const layoutDirection = useUIStore((s) => s.layoutDirection);
+  const agentPanelOpen = useUIStore((s) => s.agentPanelOpen);
+  const snapshotsOpen = useUIStore((s) => s.snapshotsOpen);
 
   const handleAutoLayout = (direction: 'TB' | 'LR') => {
     autoLayout(direction);
@@ -115,6 +120,9 @@ export default function Toolbar() {
   const handleImport = async () => {
     const text = await importYaml();
     if (text) {
+      // Safety snapshot of the outgoing model (best-effort: silently
+      // skipped when the current text does not parse or storage is full).
+      createSnapshot({ yamlText: exportYamlText(useDomainStore.getState()), origin: 'pre-file-import' });
       setYamlText(text);
       syncFromYaml();
     }
@@ -223,6 +231,24 @@ export default function Toolbar() {
         </Button>
         <Button variant="ghost" size="icon" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
           <Redo2 size={16} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-pressed={agentPanelOpen}
+          onClick={() => useUIStore.getState().setAgentPanelOpen(true)}
+          title="Agent prompt pack"
+        >
+          <Bot size={16} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-pressed={snapshotsOpen}
+          onClick={() => useUIStore.getState().setSnapshotsOpen(true)}
+          title="Snapshots"
+        >
+          <History size={16} />
         </Button>
         <Button
           variant="ghost"
