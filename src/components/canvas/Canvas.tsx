@@ -5,7 +5,42 @@ import { edgeTypes, CrowFootMarkerDefs } from '@/components/edges/edge-types';
 import { useCanvasStore } from '@/stores/canvas-store';
 import { useDomainStore } from '@/stores/domain-store';
 import { useUIStore } from '@/stores/ui-store';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+
+interface DiagramView {
+  id: string;
+  name: string;
+  entities: string[];
+}
+
+const VIEWS_KEY = 'domaincraft-studio:views:v1';
+
+function loadViews(): DiagramView[] {
+  try {
+    const raw = localStorage.getItem(VIEWS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (v): v is DiagramView =>
+        typeof v === 'object' && v !== null &&
+        typeof (v as DiagramView).id === 'string' &&
+        typeof (v as DiagramView).name === 'string' &&
+        Array.isArray((v as DiagramView).entities),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveViews(views: DiagramView[]): void {
+  try {
+    localStorage.setItem(VIEWS_KEY, JSON.stringify(views));
+  } catch {
+    // Storage unavailable/full: views simply do not persist.
+  }
+}
 import { parseFieldDefinition } from '@/lib/yaml-parser';
 import { relationNeighbors } from '@/lib/canvas-helpers';
 
@@ -54,14 +89,44 @@ export default function Canvas() {
     setSelectedNode(selectedEntity);
   }, [selectedEntity, nodes, setSelectedNode]);
 
+  // Diagram views: named subsets (selected entity + relation neighbors at
+  // creation time), persisted locally. Filtering happens on derived arrays.
+  const [views, setViews] = useState<DiagramView[]>(loadViews);
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const activeView = views.find((v) => v.id === activeViewId) ?? null;
+
+  const createViewFromSelection = useCallback(() => {
+    if (!selectedEntity) return;
+    const members = new Set([selectedEntity, ...relationNeighbors(edges, selectedEntity)]);
+    const view: DiagramView = {
+      id: `${Date.now()}`,
+      name: `View ${views.length + 1}`,
+      entities: [...members].sort(),
+    };
+    const next = [...views, view];
+    setViews(next);
+    saveViews(next);
+    setActiveViewId(view.id);
+  }, [selectedEntity, edges, views]);
+
+  const deleteView = useCallback((id: string) => {
+    const next = views.filter((v) => v.id !== id);
+    setViews(next);
+    saveViews(next);
+    if (activeViewId === id) setActiveViewId(null);
+  }, [views, activeViewId]);
+
   // Neighbor highlight: with an entity selected, its relation neighbors stay
   // lit and everything else dims. Derived display arrays — store positions
-  // and drag handling are untouched.
+  // and drag handling are untouched. Active view filter applies first.
   const { displayNodes, displayEdges } = useMemo(() => {
-    if (!selectedEntity) return { displayNodes: nodes, displayEdges: edges };
-    const neighbors = relationNeighbors(edges, selectedEntity);
+    const viewSet = activeView ? new Set(activeView.entities) : null;
+    const baseNodes = viewSet ? nodes.filter((n) => viewSet.has(n.id)) : nodes;
+    const baseEdges = viewSet ? edges.filter((e) => viewSet.has(e.source) && viewSet.has(e.target)) : edges;
+    if (!selectedEntity) return { displayNodes: baseNodes, displayEdges: baseEdges };
+    const neighbors = relationNeighbors(baseEdges, selectedEntity);
     return {
-      displayNodes: nodes.map((n) => {
+      displayNodes: baseNodes.map((n) => {
         const highlight =
           n.id === selectedEntity ? 'selected' : neighbors.has(n.id) ? 'neighbor' : 'dimmed';
         return {
@@ -72,7 +137,7 @@ export default function Canvas() {
           data: { ...n.data, highlight },
         };
       }),
-      displayEdges: edges.map((e) => {
+      displayEdges: baseEdges.map((e) => {
         const incident = e.source === selectedEntity || e.target === selectedEntity;
         return {
           ...e,
@@ -81,7 +146,7 @@ export default function Canvas() {
         };
       }),
     };
-  }, [nodes, edges, selectedEntity]);
+  }, [nodes, edges, selectedEntity, activeView]);
 
   const onNodeClick = useCallback((_: React.MouseEvent, node: { data: Record<string, unknown> }) => {
     const name = node.data.name;
@@ -114,6 +179,54 @@ export default function Canvas() {
           <p className="text-sm text-muted-foreground text-center px-4">
             No entities yet — add one in the Explorer or press Ctrl+K
           </p>
+        </div>
+      )}
+      {Object.keys(entities).length > 0 && (
+        <div className="absolute left-2 top-2 z-20 flex flex-wrap items-center gap-1 max-w-[70%]">
+          <button
+            type="button"
+            aria-pressed={activeView === null}
+            onClick={() => setActiveViewId(null)}
+            className={`rounded-full px-2 py-0.5 text-[11px] border ${
+              activeView === null
+                ? 'bg-blue-500/15 border-blue-500/50 font-medium'
+                : 'border-themed bg-themed-card hover:bg-accent/50'
+            }`}
+          >
+            All
+          </button>
+          {views.map((view) => (
+            <span
+              key={view.id}
+              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] ${
+                activeViewId === view.id
+                  ? 'bg-blue-500/15 border-blue-500/50 font-medium'
+                  : 'border-themed bg-themed-card hover:bg-accent/50'
+              }`}
+            >
+              <button type="button" onClick={() => setActiveViewId(view.id)} title={`${view.entities.length} entities`}>
+                {view.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete view ${view.name}`}
+                title="Delete view"
+                onClick={() => deleteView(view.id)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            disabled={!selectedEntity}
+            onClick={createViewFromSelection}
+            title={selectedEntity ? 'Save selected entity + neighbors as a view' : 'Select an entity first'}
+            className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-themed bg-themed-card px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Plus size={11} /> View
+          </button>
         </div>
       )}
       <ReactFlow

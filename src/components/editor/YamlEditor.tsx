@@ -6,6 +6,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback';
 import { useValidationErrors } from '@/hooks/useValidationErrors';
 import { buildMarkers } from '@/lib/yaml-locate';
 import { editorHandle } from '@/lib/editor-handle';
+import { registerDomainCraftIntellisense } from '@/lib/monaco/intellisense';
 
 const editorOptions = {
   minimap: { enabled: false },
@@ -125,6 +126,7 @@ export default function YamlEditor() {
       <Editor
         language="yaml"
         defaultValue={yamlText}
+        beforeMount={(monaco: unknown) => registerDomainCraftIntellisense(monaco)}
         onChange={handleChange}
         onMount={handleMount}
         theme={darkMode ? 'vs-dark' : 'vs'}

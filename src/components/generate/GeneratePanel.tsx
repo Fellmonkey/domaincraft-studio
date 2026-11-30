@@ -137,7 +137,7 @@ export default function GeneratePanel() {
       {...dialogProps}
       aria-labelledby="generate-title"
       style={{ color: 'hsl(var(--foreground))' }}
-      className="@container fixed inset-y-0 right-0 left-auto m-0 h-full w-[780px] max-w-[94vw] flex flex-col border-l border-themed bg-themed-card p-0 shadow-2xl"
+      className="@container fixed inset-y-0 right-0 left-auto m-0 h-full w-[780px] max-w-[94vw] flex-col border-l border-themed bg-themed-card p-0 shadow-2xl [open]:flex"
     >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-themed">
         <h2 id="generate-title" className="text-sm font-semibold">Generate preview</h2>

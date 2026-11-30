@@ -40,7 +40,7 @@ export default function SnapshotsPanel() {
   const panelOpen = useUIStore((s) => s.snapshotsOpen);
   const { ref, dialogProps, close: closeDialog } = useModalDialog(() => setOpen(false), panelOpen);
 
-  const [list, setList] = useState<Snapshot[]>([]);
+  const [list, setList] = useState<Snapshot[]>(() => loadSnapshots());
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [armedRestore, setArmedRestore] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export default function SnapshotsPanel() {
       {...dialogProps}
       aria-labelledby="snapshots-title"
       style={{ color: 'hsl(var(--foreground))' }}
-      className="m-auto flex max-h-[90vh] w-[min(40rem,calc(100vw-2rem))] flex-col rounded-lg border border-themed bg-themed-card p-0 shadow-2xl"
+      className="m-auto max-h-[90vh] w-[min(40rem,calc(100vw-2rem))] flex-col rounded-lg border border-themed bg-themed-card p-0 shadow-2xl [open]:flex"
     >
       <div className="flex items-center gap-2 px-4 py-3 border-b border-themed">
         <h2 id="snapshots-title" className="text-sm font-semibold">Snapshots</h2>

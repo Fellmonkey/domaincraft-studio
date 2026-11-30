@@ -94,7 +94,7 @@ export default function AgentPanel() {
       {...dialogProps}
       aria-labelledby="agent-title"
       style={{ color: 'hsl(var(--foreground))' }}
-      className="m-auto flex max-h-[90vh] w-[min(48rem,calc(100vw-2rem))] flex-col rounded-lg border border-themed bg-themed-card p-0 shadow-2xl"
+      className="m-auto max-h-[90vh] w-[min(48rem,calc(100vw-2rem))] flex-col rounded-lg border border-themed bg-themed-card p-0 shadow-2xl [open]:flex"
     >
       <div className="flex items-center gap-2 px-4 py-3 border-b border-themed">
         <h2 id="agent-title" className="text-sm font-semibold">Agent prompt pack</h2>

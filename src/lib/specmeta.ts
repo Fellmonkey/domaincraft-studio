@@ -33,6 +33,9 @@ export interface Scenario {
 /** Contract of the goSpecmeta JSON payload (SpecmetaJSON in the core). */
 export interface Specmeta {
   primitiveFieldTypes: readonly string[];
+  metaFieldTypes: readonly string[];
+  fieldTypes: readonly string[];
+  booleanFieldTypes: readonly string[];
   stringFieldTypes: readonly string[];
   numericFieldTypes: readonly string[];
   onDeleteValues: readonly string[];
@@ -59,6 +62,9 @@ export interface Specmeta {
 
 const BASELINE: Specmeta = {
   primitiveFieldTypes: ['string', 'text', 'int', 'bigint', 'float', 'decimal', 'boolean', 'date', 'datetime', 'uuid', 'json', 'jsonb'],
+  metaFieldTypes: ['relation', 'array', 'enum'],
+  fieldTypes: ['string', 'text', 'int', 'bigint', 'float', 'decimal', 'boolean', 'date', 'datetime', 'uuid', 'json', 'jsonb', 'relation', 'array', 'enum'],
+  booleanFieldTypes: ['boolean'],
   stringFieldTypes: ['string', 'text'],
   numericFieldTypes: ['int', 'bigint', 'float', 'decimal'],
   onDeleteValues: ['cascade', 'set_null', 'restrict', 'no_action'],

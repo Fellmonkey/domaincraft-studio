@@ -1,11 +1,15 @@
-export function exportYaml(yamlText: string, filename = 'domain.yaml') {
-  const blob = new Blob([yamlText], { type: 'text/yaml' });
+export function exportTextFile(content: string, filename: string, mime = 'text/plain') {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function exportYaml(yamlText: string, filename = 'domain.yaml') {
+  exportTextFile(yamlText, filename, 'text/yaml');
 }
 
 export function importYaml(accept = '.yaml,.yml'): Promise<string | null> {
