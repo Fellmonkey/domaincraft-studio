@@ -27,7 +27,7 @@ export default function AddItem({ label, placeholder, onAdd, validate }: AddItem
     <>
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase text-muted-foreground">{label}</span>
-        <Button variant="ghost" size="icon" onClick={() => setShow(!show)}>
+        <Button variant="ghost" size="icon" title={`Add ${label}`} onClick={() => setShow(!show)}>
           <Plus size={14} />
         </Button>
       </div>

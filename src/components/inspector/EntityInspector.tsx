@@ -78,7 +78,7 @@ export default function EntityInspector({ entityName }: { entityName: string }) 
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             onBlur={handleRename}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setEditingName(false); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') { e.stopPropagation(); setEditingName(false); } }}
             className="text-sm font-bold bg-transparent border-b border-blue-500 outline-none"
             autoFocus
           />

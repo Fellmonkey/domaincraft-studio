@@ -1,9 +1,10 @@
-import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, useRef } from 'react';
+import { Handle, Position, useReactFlow, type NodeProps } from '@xyflow/react';
 import { Key, Lock, ShieldCheck } from 'lucide-react';
 import type { ParsedField } from '@/types/domain';
 import { featureConfig, type FeatureId } from '@/lib/features';
 import { useUIStore } from '@/stores/ui-store';
+import { useDomainStore } from '@/stores/domain-store';
 import { featureIcons } from '@/lib/feature-icons';
 import { getTypeIcon, formatFieldType } from '@/lib/type-icons';
 
@@ -22,6 +23,72 @@ function isEntityNodeData(data: Record<string, unknown>): data is EntityNodeData
 
 function EntityNode({ data, selected }: NodeProps) {
   const layoutDirection = useUIStore((s) => s.layoutDirection);
+  const selectEntity = useDomainStore((s) => s.selectEntity);
+  const { getViewport, setViewport, fitView } = useReactFlow();
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // Keyboard support lives on the React Flow node wrapper (the focusable
+  // element), reached from this card via closest(). All hooks stay above
+  // the early return below. Arrow keys pan the viewport opposite to the
+  // key direction in screen space (Left: +40x, Right: -40x, Up: +40y,
+  // Down: -40y), so content follows the intuitive drag direction.
+  useEffect(() => {
+    const wrapper = cardRef.current?.closest('.react-flow__node') as HTMLElement | null;
+    if (!wrapper) return;
+
+    const handler = (e: KeyboardEvent) => {
+      // Only handle keys targeted at the wrapper itself, never keys from
+      // an inner button/input (e.g. Space on a focused control).
+      if ((e.target as HTMLElement) !== wrapper) return;
+
+      const name = (data as Record<string, unknown>)?.name;
+      const isActivate = e.key === 'Enter' || e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar';
+      if (isActivate) {
+        if (typeof name !== 'string') return;
+        e.preventDefault();
+        selectEntity(name);
+        useUIStore.getState().setActiveTab('entities');
+        return;
+      }
+
+      const pan: Record<string, [number, number]> = {
+        ArrowLeft: [40, 0],
+        ArrowRight: [-40, 0],
+        ArrowUp: [0, 40],
+        ArrowDown: [0, -40],
+      };
+      const delta = pan[e.key];
+      if (delta) {
+        e.preventDefault();
+        const viewport = getViewport();
+        setViewport({ ...viewport, x: viewport.x + delta[0], y: viewport.y + delta[1] });
+        return;
+      }
+
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        const viewport = getViewport();
+        const zoom = Math.min(2.5, Math.max(0.2, viewport.zoom * 1.1));
+        setViewport({ ...viewport, zoom });
+        return;
+      }
+      if (e.key === '-') {
+        e.preventDefault();
+        const viewport = getViewport();
+        const zoom = Math.min(2.5, Math.max(0.2, viewport.zoom / 1.1));
+        setViewport({ ...viewport, zoom });
+        return;
+      }
+      if (e.key === '0') {
+        e.preventDefault();
+        fitView({ padding: 0.2, duration: 300 });
+      }
+    };
+
+    wrapper.addEventListener('keydown', handler);
+    return () => wrapper.removeEventListener('keydown', handler);
+  }, [data, selectEntity, getViewport, setViewport, fitView]);
+
   const nodeData = data as Record<string, unknown>;
   if (!isEntityNodeData(nodeData)) return null;
 
@@ -33,6 +100,7 @@ function EntityNode({ data, selected }: NodeProps) {
 
   return (
     <div
+      ref={cardRef}
       className={`entity-card rounded-lg shadow-lg min-w-[220px] max-w-[300px] transition-all duration-150 backdrop-blur-sm ${
         isSelected
           ? 'border-2 border-blue-500 bg-popover ring-2 ring-blue-500/30'

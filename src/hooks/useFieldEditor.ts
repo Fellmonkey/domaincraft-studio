@@ -23,18 +23,13 @@ export function useFieldEditor(entityName: string, fieldName: string) {
   // Epoch captured at schedule time: if undo/redo/restore happened while
   // this debounce was pending, the queued value is stale and must not land.
   const scheduledEpochRef = useRef(useDomainStore.getState().historyEpoch);
+  const pendingRef = useRef(false);
 
   const debouncedUpdateField = useDebouncedCallback((next: ParsedField) => {
+    pendingRef.current = false;
     if (useDomainStore.getState().historyEpoch !== scheduledEpochRef.current) return;
     updateField(entityName, fieldName, serializeFieldDefinition(next));
   }, 200);
-
-  // Switching fields must cancel a pending write for the previous field:
-  // the callback resolves through the latest props, so a late fire would
-  // write this field's value into the newly selected one.
-  useEffect(() => {
-    return () => debouncedUpdateField.cancel();
-  }, [entityName, fieldName, debouncedUpdateField]);
 
   const latestParsedRef = useRef(localParsed);
   useEffect(() => {
@@ -44,11 +39,31 @@ export function useFieldEditor(entityName: string, fieldName: string) {
   // Synchronously persist pending edits and cancel the debounce, so a
   // subsequent renameField cannot be overwritten by a stale pending call.
   const flushPending = useCallback(() => {
+    if (!pendingRef.current) return;
     debouncedUpdateField.cancel();
     updateField(entityName, fieldName, serializeFieldDefinition(latestParsedRef.current));
+    pendingRef.current = false;
   }, [debouncedUpdateField, entityName, fieldName, updateField]);
 
+  // Mirror the latest flushPending: it changes identity with the target
+  // field, and the cleanup below must flush the *previous* field's pending
+  // edit through the previous closure, not the newly selected field's.
+  const flushRef = useRef(flushPending);
+  useEffect(() => {
+    flushRef.current = flushPending;
+  }, [flushPending]);
+
+  // Switching fields (or unmounting) flushes a pending write for the
+  // previous field instead of dropping it: the edit belongs to that field,
+  // and cancelling would silently lose it.
+  useEffect(() => {
+    return () => {
+      if (pendingRef.current) flushRef.current();
+    };
+  }, [entityName, fieldName, flushPending]);
+
   const scheduleUpdate = useCallback((next: ParsedField) => {
+    pendingRef.current = true;
     scheduledEpochRef.current = useDomainStore.getState().historyEpoch;
     debouncedUpdateField(next);
   }, [debouncedUpdateField]);

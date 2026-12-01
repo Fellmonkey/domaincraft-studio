@@ -40,7 +40,11 @@ export default function ContractSimulator({ preset }: { preset: SimPreset | null
   // Preset from clicking an endpoint row in the surface table.
   const [appliedPreset, setAppliedPreset] = useState<SimPreset | null>(null);
   const effectivePreset = preset && preset !== appliedPreset ? preset : appliedPreset;
-  const activeEntity = entityName || effectivePreset?.entity || entityNames[0] || '';
+  const activeEntity =
+    (entityName && schema.entities[entityName] ? entityName : undefined) ||
+    (effectivePreset?.entity && schema.entities[effectivePreset.entity] ? effectivePreset.entity : undefined) ||
+    entityNames[0] ||
+    '';
 
   const roles = (() => {
     const set = new Set<string>();
@@ -57,8 +61,10 @@ export default function ContractSimulator({ preset }: { preset: SimPreset | null
 
   const authRows = authEntity ? (dataset.rowsByEntity.get(authEntity) ?? []) : [];
   const authPk = authEntity ? dataset.pkFieldByEntity.get(authEntity) : undefined;
-  const effectiveUserId = userId || (authPk && authRows[0] ? String(authRows[0][authPk]) : null);
-  const effectiveRole = role === '' ? null : role;
+  const fallbackUserId = authPk && authRows[0] ? String(authRows[0][authPk]) : null;
+  const effectiveUserId =
+    userId && authPk && authRows.some((row) => String(row[authPk]) === userId) ? userId : fallbackUserId;
+  const effectiveRole = role && roles.includes(role) ? role : null;
 
   const result = (() => {
     if (!activeEntity || !schema.entities[activeEntity]) return null;
@@ -137,7 +143,7 @@ export default function ContractSimulator({ preset }: { preset: SimPreset | null
           </Select>
         </div>
         <div className="w-40 max-w-full">
-          <Select label="Acting role" value={role} onChange={(e) => setRole(e.target.value)}>
+          <Select label="Acting role" value={roles.includes(role) ? role : ''} onChange={(e) => setRole(e.target.value)}>
             <option value="">Anonymous</option>
             {roles.map((r) => (
               <option key={r} value={r}>{r}</option>
@@ -240,7 +246,7 @@ export default function ContractSimulator({ preset }: { preset: SimPreset | null
             </thead>
             <tbody>
               {testerRows.map((r) => {
-                const divergent = r.sim.allowed !== r.ts && r.op === 'read';
+                const divergent = r.sim.allowed !== r.ts;
                 return (
                   <tr key={`${r.entity}-${r.op}`} className="border-b border-themed/50">
                     <td className="py-1.5 pr-3">{r.entity}</td>

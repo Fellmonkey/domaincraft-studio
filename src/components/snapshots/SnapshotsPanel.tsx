@@ -38,6 +38,7 @@ function reasonText(result: Exclude<CreateSnapshotResult, { ok: true }>): string
 export default function SnapshotsPanel() {
   const setOpen = useUIStore((s) => s.setSnapshotsOpen);
   const panelOpen = useUIStore((s) => s.snapshotsOpen);
+  const schemaVersion = useDomainStore((s) => s.schemaVersion);
   const { ref, dialogProps, close: closeDialog } = useModalDialog(() => setOpen(false), panelOpen);
 
   const [list, setList] = useState<Snapshot[]>(() => loadSnapshots());
@@ -107,7 +108,7 @@ export default function SnapshotsPanel() {
     if (left.error || right.error || !left.schema || !right.schema) return null;
     return { left, right, result: diffSchemas(left.schema, right.schema) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panelOpen, compareLeft, compareRight, list]);
+  }, [panelOpen, compareLeft, compareRight, list, schemaVersion]);
 
   return (
     <dialog

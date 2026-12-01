@@ -128,6 +128,7 @@ export default function AgentPanel() {
             </summary>
             <textarea
               readOnly
+              aria-label="Agent prompt preview"
               value={promptText}
               rows={10}
               onFocus={(e) => e.currentTarget.select()}
@@ -139,6 +140,7 @@ export default function AgentPanel() {
         <section className="space-y-2 border-t border-themed pt-3">
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Import agent reply</h3>
           <textarea
+            aria-label="Agent reply"
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Paste the agent reply containing a ```yaml block with the complete updated domain.yaml…"
@@ -198,6 +200,7 @@ export default function AgentPanel() {
         <section className="space-y-2 border-t border-themed pt-3">
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Import Prisma schema</h3>
           <textarea
+            aria-label="Prisma schema"
             value={prismaText}
             onChange={(e) => setPrismaText(e.target.value)}
             placeholder="Paste schema.prisma content…"

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { SPECMETA } from '@/lib/specmeta';
 import { useDomainStore } from '@/stores/domain-store';
@@ -14,6 +14,8 @@ import Input from '@/components/ui/Input';
 export default function StarterPicker() {
   const setStarterOpen = useUIStore((s) => s.setStarterOpen);
   const { ref, dialogProps, close: closeDialog } = useModalDialog(() => setStarterOpen(false));
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { nameRef.current?.focus(); }, []);
   const [name, setName] = useState('MyApp');
   const [loadError, setLoadError] = useState<string | null>(null);
   const scenarios = SPECMETA.scenarios;
@@ -57,6 +59,7 @@ export default function StarterPicker() {
 
         <div className="max-w-xs mb-4">
           <Input
+            ref={nameRef}
             label="Project name"
             value={name}
             onChange={(e) => setName(e.target.value)}

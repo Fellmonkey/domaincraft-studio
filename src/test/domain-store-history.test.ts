@@ -191,6 +191,10 @@ describe('domain-store sync invariants', () => {
   });
 
   it('first sync after undo does not push history or clear redo', () => {
+    // Start from a restored (parsed-origin) schema, as at boot: the parser
+    // materializes keys (database/auth/...) a hand-built schema lacks, and
+    // the equality skip compares canonical parsed forms.
+    useDomainStore.getState().restoreFromYaml('project:\n  name: MyApp\nentities: {}\n');
     const s = useDomainStore.getState();
     s.updateProject({ name: 'A' });
     vi.advanceTimersByTime(1000);
@@ -208,6 +212,39 @@ describe('domain-store sync invariants', () => {
     expect(useDomainStore.getState().canRedo).toBe(false);
   });
 
+  it('syncFromYaml equality skip: canonically-equal YAML pushes no history and bumps no version', () => {
+    useDomainStore.getState().restoreFromYaml('project:\n  name: Base\nentities: {}\n');
+    useDomainStore.getState().setYamlText('project:\n  name: Typed\nentities: {}\n');
+    expect(useDomainStore.getState().syncFromYaml()).toBe(true);
+    const before = useDomainStore.getState();
+    const version = before.schemaVersion;
+    const pastLength = before.past.length;
+
+    // Same model, different text (comment, blank line, key order).
+    useDomainStore.getState().setYamlText('# a comment\n\nentities: {}\nproject:\n  name: Typed\n');
+    expect(useDomainStore.getState().syncFromYaml()).toBe(true);
+    const after = useDomainStore.getState();
+    expect(after.schemaVersion).toBe(version);
+    expect(after.past.length).toBe(pastLength);
+    expect(after.yamlPendingSync).toBe(false);
+  });
+
+  it('isModelDirty pending clause: pending unsynced text is dirty even when source is gui', () => {
+    useDomainStore.getState().restoreFromYaml('project:\n  name: Base\nentities: {}\n');
+    useDomainStore.getState().setYamlText('project:\n  name: Typed\nentities: {}\n');
+    const s = useDomainStore.getState();
+    expect(s.lastChangeSource).toBe('gui');
+    expect(s.yamlPendingSync).toBe(true);
+    expect(s.schemaVersion).toBe(s.savedSchemaVersion);
+    expect(isModelDirty(s)).toBe(true);
+  });
+
+  it('applyExternalYaml stamps savedAt', () => {
+    const ok = useDomainStore.getState().applyExternalYaml('project:\n  name: Agent\nentities: {}\n');
+    expect(ok).toBe(true);
+    expect(useDomainStore.getState().savedAt).toBeGreaterThan(0);
+  });
+
   it('applyExternalYaml applies verbatim, is undoable and marks saved', () => {
     const s = useDomainStore.getState();
     s.updateProject({ name: 'Before' });
@@ -223,7 +260,7 @@ describe('domain-store sync invariants', () => {
   });
 
   it('coalescing is per-source: yaml sync right after a gui edit still pushes', () => {
-    // Burn any suppression flag left by a previous test's undo.
+    // No-op sync of the current text (equality skip: no history push).
     useDomainStore.getState().syncFromYaml();
     const base = useDomainStore.getState().past.length;
     const s = useDomainStore.getState();

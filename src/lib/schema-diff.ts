@@ -69,7 +69,7 @@ export interface SchemaDiff {
   summary: SchemaDiffSummary;
 }
 
-function canonical(value: unknown): string {
+export function canonicalValue(value: unknown): string {
   if (value === undefined) return 'null';
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
@@ -80,6 +80,8 @@ function canonical(value: unknown): string {
     '}'
   );
 }
+
+export const canonical = canonicalValue;
 
 function setDiff(before: readonly string[] | undefined, after: readonly string[] | undefined): { added: string[]; removed: string[] } {
   const b = new Set(before ?? []);
@@ -101,7 +103,11 @@ function walkScalars(
   const bObj = isRecord(before) ? before : {};
   const aObj = isRecord(after) ? after : {};
   if (!isRecord(before) && !isRecord(after)) {
-    if (!Object.is(before, after)) {
+    const equal =
+      Array.isArray(before) && Array.isArray(after)
+        ? canonicalValue(before) === canonicalValue(after)
+        : Object.is(before, after);
+    if (!equal) {
       out.push({ path, before: scalarText(before), after: scalarText(after) });
     }
     return;
@@ -112,7 +118,11 @@ function walkScalars(
     const av = aObj[key];
     if (isRecord(bv) || isRecord(av)) {
       walkScalars(bv, av, `${path}.${key}`, out, depth + 1);
-    } else if (!Object.is(bv, av)) {
+    } else if (
+      Array.isArray(bv) && Array.isArray(av)
+        ? canonicalValue(bv) !== canonicalValue(av)
+        : !Object.is(bv, av)
+    ) {
       out.push({ path: `${path}.${key}`, before: scalarText(bv), after: scalarText(av) });
     }
   }

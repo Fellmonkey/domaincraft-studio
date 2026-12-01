@@ -13,6 +13,8 @@ export function useEntitySearchHotkey() {
       const ui = useUIStore.getState();
       // Never stack the palette on top of the starter modal.
       if (ui.starterOpen) return;
+      // Any other modal already open blocks the palette too.
+      if (!ui.searchOpen && document.querySelector('dialog[open]')) return;
       e.preventDefault();
       ui.setSearchOpen(!ui.searchOpen);
     };

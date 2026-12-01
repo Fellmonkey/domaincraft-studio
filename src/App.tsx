@@ -4,7 +4,7 @@ import { useUIStore } from '@/stores/ui-store';
 import { useDomainStore } from '@/stores/domain-store';
 import { loadSpecmetaFromWasm } from '@/lib/specmeta';
 import { loadWasmValidator } from '@/lib/wasm-loader';
-import { parseDomainYaml } from '@/lib/yaml-parser';
+import { parseDomainYaml, serializeDomainYaml } from '@/lib/yaml-parser';
 import { exportYamlText } from '@/stores/domain-store';
 import { loadAutosave, saveAutosave } from '@/lib/persistence';
 import { SHARE_HASH_PREFIX, decodeShare } from '@/lib/share-link';
@@ -68,6 +68,7 @@ export default function App() {
       // is the one used; the fallback parser would silently drop it.
       const bootVersion = useDomainStore.getState().schemaVersion;
       let restored = false;
+      let restoredFromHash = false;
       if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
         const text = await decodeShare(window.location.hash);
         if (
@@ -76,6 +77,7 @@ export default function App() {
           useDomainStore.getState().schemaVersion === bootVersion
         ) {
           restored = useDomainStore.getState().restoreFromYaml(text);
+          restoredFromHash = restored;
         }
       }
       if (!restored && !cancelled) {
@@ -84,10 +86,18 @@ export default function App() {
           restored = useDomainStore.getState().restoreFromYaml(saved.yamlText);
         }
       }
+      if (restoredFromHash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
 
       // Starter default is closed in the store; open it only when nothing
       // was restored, so returning users never see it flash before restore.
-      if (!restored && !cancelled) useUIStore.getState().setStarterOpen(true);
+      if (!restored && !cancelled) {
+        const ui = useUIStore.getState();
+        if (!ui.generatePanelOpen && !ui.agentPanelOpen && !ui.snapshotsOpen) {
+          ui.setStarterOpen(true);
+        }
+      }
 
       // Autosave: debounce writes of the freshest text (see exportYamlText).
       // Editor-sourced text is only persisted once it parses — overwriting
@@ -96,12 +106,27 @@ export default function App() {
       const attemptSave = (isRetry: boolean) => {
         const s = useDomainStore.getState();
         const canonical = exportYamlText(s);
-        if (canonical === s.savedYamlText && s.schemaVersion === s.savedSchemaVersion) return;
+        const stored = loadAutosave();
+        if (stored?.yamlText === canonical && s.savedYamlText === canonical && s.schemaVersion === s.savedSchemaVersion) return;
         if (s.yamlPendingSync || s.lastChangeSource === 'yaml') {
           try {
             parseDomainYaml(canonical);
           } catch {
             return;
+          }
+        }
+        // Verbatim-preserve: stored text (comments/key order) that already
+        // serializes to the current canonical text is kept as-is, so
+        // comments survive reload instead of being rewritten away.
+        if (stored && stored.yamlText !== canonical) {
+          try {
+            const parsed = parseDomainYaml(stored.yamlText);
+            if (serializeDomainYaml(parsed.schema, parsed.fieldOrder) === canonical) {
+              s.markSaved(canonical, s.schemaVersion, stored.savedAt);
+              return;
+            }
+          } catch {
+            // Unparseable stored text falls through to a fresh write below.
           }
         }
         const savedAt = Date.now();

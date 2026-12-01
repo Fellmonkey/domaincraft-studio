@@ -29,12 +29,15 @@ interface UIState {
   setRightPanelOpen: (open: boolean) => void;
 }
 
+const initialDarkMode =
+  typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
+
 export const useUIStore = create<UIState>((set) => ({
   viewMode: 'graph',
   leftPanelOpen: true,
   rightPanelOpen: true,
   activeTab: 'entities',
-  darkMode: true,
+  darkMode: initialDarkMode,
   generatePanelOpen: false,
   // Closed by default; App opens it after boot when no share/autosave
   // restore landed, so returning users never see it flash.
@@ -48,7 +51,16 @@ export const useUIStore = create<UIState>((set) => ({
   toggleLeftPanel: () => set((s) => ({ leftPanelOpen: !s.leftPanelOpen })),
   toggleRightPanel: () => set((s) => ({ rightPanelOpen: !s.rightPanelOpen })),
   setActiveTab: (tab) => set({ activeTab: tab }),
-  toggleDarkMode: () => set((s) => ({ darkMode: !s.darkMode })),
+  toggleDarkMode: () =>
+    set((s) => {
+      const next = !s.darkMode;
+      try {
+        localStorage.setItem('domaincraft-studio:theme', next ? 'dark' : 'light');
+      } catch {
+        // Storage unavailable (private mode / quota) — theme still toggles in-session.
+      }
+      return { darkMode: next };
+    }),
   setGeneratePanelOpen: (open) => set({ generatePanelOpen: open }),
   setStarterOpen: (open) => set({ starterOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),

@@ -96,6 +96,7 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitRename();
                 if (e.key === 'Escape') {
+                  e.stopPropagation();
                   setRenaming(false);
                   setRenameError(null);
                 }
@@ -188,7 +189,12 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
             <Checkbox
               key={key}
               checked={localParsed.validations[key] === 'true'}
-              onChange={(checked) => updateValidation(key, checked ? 'true' : null)}
+              onChange={(checked) => {
+                updateValidation(key, checked ? 'true' : null);
+                if (key === 'optional' && !checked && localParsed.validations['on_delete'] === 'set_null') {
+                  updateValidation('on_delete', null);
+                }
+              }}
               label={key}
               disabled={!!disabledReason}
               hint={disabledReason}

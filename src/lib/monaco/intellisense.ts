@@ -46,6 +46,7 @@ interface MonacoLike {
 interface ModelLike {
   getValue(): string;
   getWordUntilPosition(position: PosLike): { startColumn: number; endColumn: number; word: string };
+  getWordAtPosition?(position: PosLike): { startColumn: number; endColumn: number; word: string } | null;
 }
 
 interface PosLike {
@@ -233,7 +234,11 @@ function toMonacoItems(monaco: MonacoLike, model: ModelLike, position: PosLike):
 function hoverText(model: ModelLike, position: PosLike): HoverLike | null {
   let word: string;
   try {
-    word = model.getWordUntilPosition(position).word;
+    // getWordAtPosition returns the whole word under the cursor (so hover
+    // works mid-word, e.g. on `audit_log`); fall back to the prefix word
+    // when it is unavailable (older mocks / minimal models).
+    const atWord = model.getWordAtPosition?.(position)?.word;
+    word = atWord ?? model.getWordUntilPosition(position).word;
   } catch {
     return null;
   }

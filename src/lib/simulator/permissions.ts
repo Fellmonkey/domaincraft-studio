@@ -104,7 +104,7 @@ export function canSimulate(
     return { allowed: true, status: 200, scoped: false, reason: `role ${req.role}` };
   }
   if (plan.hasOwner) {
-    if (op === 'read' && row === undefined) {
+    if (req.role !== null && row === undefined) {
       return { allowed: true, status: 200, scoped: true, reason: 'owner-scoped list' };
     }
     if (row !== undefined && isOwnerRow(schema, entityName, row, req.userId)) {

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { DomainSchema, EntityDefinition, IndexDefinition, AuthConfig } from '@/types/domain';
 import { parseDomainYaml, parseFieldDefinition, serializeDomainYaml, serializeFieldDefinition } from '@/lib/yaml-parser';
+import { canonicalValue } from '@/lib/schema-diff';
 import { SPECMETA } from '@/lib/specmeta';
 
 interface HistorySnapshot {
@@ -37,7 +38,7 @@ interface DomainState {
 
   setSchema: (schema: DomainSchema) => void;
   setYamlText: (text: string) => void;
-  syncFromYaml: () => void;
+  syncFromYaml: () => boolean;
   syncToYaml: () => void;
 
   addEntity: (name: string) => void;
@@ -84,13 +85,30 @@ const YAML_DEBOUNCE_MS = 200;
 const HISTORY_LIMIT = 100;
 const HISTORY_COALESCE_MS = 800;
 
+// Equality for syncFromYaml: a hand-built default schema and the same
+// schema after a parse round-trip differ only by materialized defaults
+// (undefined-valued keys the parser fills in, empty enums {}). Normalize
+// both sides before comparing so echo syncs are recognized as no-ops.
+function normalizedForCompare(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizedForCompare);
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      if (k === 'enums' && v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 0) {
+        continue;
+      }
+      out[k] = normalizedForCompare(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 export const useDomainStore = create<DomainState>((set, get) => {
   let yamlTimer: ReturnType<typeof setTimeout> | null = null;
   let lastPushAt = 0;
   let lastPushSource = '';
-  // Set by undo/redo: the next Monaco sync parses the restored text and must
-  // not record it as a new edit (that would clear the redo stack).
-  let suppressNextSyncPush = false;
 
   function cloneSnapshot(): HistorySnapshot {
     const s = get();
@@ -112,6 +130,9 @@ export const useDomainStore = create<DomainState>((set, get) => {
   }
 
   function applyMutation(mutator: (schema: DomainSchema) => DomainSchema) {
+    // Flush pending editor text into the schema first, so the GUI mutation
+    // applies on top of what the user sees in Monaco instead of racing it.
+    if (get().yamlPendingSync) get().syncFromYaml();
     pushHistory('gui');
     set({
       schema: mutator(get().schema),
@@ -173,7 +194,6 @@ export const useDomainStore = create<DomainState>((set, get) => {
       if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
       lastPushAt = 0;
       lastPushSource = '';
-      suppressNextSyncPush = true;
       const entityOk = s.selectedEntity !== null && snap.schema.entities[s.selectedEntity] !== undefined;
       const fieldOk =
         entityOk &&
@@ -205,7 +225,6 @@ export const useDomainStore = create<DomainState>((set, get) => {
       if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
       lastPushAt = 0;
       lastPushSource = '';
-      suppressNextSyncPush = true;
       const entityOk = s.selectedEntity !== null && snap.schema.entities[s.selectedEntity] !== undefined;
       const fieldOk =
         entityOk &&
@@ -243,7 +262,6 @@ export const useDomainStore = create<DomainState>((set, get) => {
       if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
       lastPushAt = 0;
       lastPushSource = '';
-      suppressNextSyncPush = false;
       const version = get().schemaVersion + 1;
       set({
         schema: result.schema,
@@ -261,6 +279,7 @@ export const useDomainStore = create<DomainState>((set, get) => {
         selectedField: null,
         savedYamlText: text,
         savedSchemaVersion: version,
+        savedAt: Date.now(),
       });
       return true;
     },
@@ -292,6 +311,7 @@ export const useDomainStore = create<DomainState>((set, get) => {
         selectedField: null,
         savedYamlText: text,
         savedSchemaVersion: version,
+        savedAt: Date.now(),
       });
       return true;
     },
@@ -371,14 +391,20 @@ export const useDomainStore = create<DomainState>((set, get) => {
       try {
         const result = parseDomainYaml(yamlText);
         if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
-        if (suppressNextSyncPush) {
-          suppressNextSyncPush = false;
-        } else {
-          pushHistory('yaml');
+        const current = get();
+        if (
+          canonicalValue(normalizedForCompare(result.schema)) === canonicalValue(normalizedForCompare(current.schema)) &&
+          canonicalValue(normalizedForCompare(result.fieldOrder)) === canonicalValue(normalizedForCompare(current.fieldOrder))
+        ) {
+          set({ yamlPendingSync: false });
+          return true;
         }
+        pushHistory('yaml');
         set({ schema: result.schema, lastChangeSource: 'yaml', yamlPendingSync: false, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
+        return true;
       } catch (e) {
         console.error('Failed to parse YAML:', e);
+        return false;
       }
     },
 
@@ -602,8 +628,9 @@ export const useDomainStore = create<DomainState>((set, get) => {
       import('@/lib/sample-data').then(({ sampleYaml }) => {
         try {
           const result = parseDomainYaml(sampleYaml);
+          if (yamlTimer) { clearTimeout(yamlTimer); yamlTimer = null; }
           pushHistory('external');
-          set({ schema: result.schema, yamlText: serializeDomainYaml(result.schema, result.fieldOrder), lastChangeSource: 'gui', yamlPendingSync: false, selectedEntity: null, selectedField: null, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
+          set({ schema: result.schema, yamlText: serializeDomainYaml(result.schema, result.fieldOrder), lastChangeSource: 'gui', yamlPendingSync: false, historyEpoch: get().historyEpoch + 1, selectedEntity: null, selectedField: null, fieldOrder: result.fieldOrder, schemaVersion: get().schemaVersion + 1 });
         } catch (e) {
           console.error('Failed to load sample:', e);
         }
@@ -627,6 +654,7 @@ export interface DirtyCheckState {
 // non-canonical YAML (comments/key order), hence the source gate.
 export function isModelDirty(s: DirtyCheckState): boolean {
   if (s.schemaVersion !== s.savedSchemaVersion) return true;
+  if (s.yamlPendingSync && s.yamlText !== s.savedYamlText) return true;
   return s.lastChangeSource === 'yaml' && s.yamlText !== s.savedYamlText;
 }
 

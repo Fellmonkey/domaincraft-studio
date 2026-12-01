@@ -29,6 +29,8 @@ interface EditorInstanceLike {
   focus: () => void;
   setValue: (value: string) => void;
   getValue: () => string;
+  saveViewState?: () => unknown;
+  restoreViewState?: (viewState: unknown) => void;
 }
 
 interface MarkerLike {
@@ -65,11 +67,20 @@ export default function YamlEditor() {
   // changes (GUI edits, undo, restore, import) are pushed imperatively
   // only when they diverge from what the editor itself last reported.
   const lastValueRef = useRef(yamlText);
+  // The exact text last pushed imperatively into Monaco: its resulting
+  // onChange echo must not bounce back as a fresh editor edit.
+  const expectedEchoRef = useRef<string | null>(null);
 
   const debouncedSyncFromYaml = useDebouncedCallback(syncFromYaml, 500);
 
   const handleChange = useCallback((value: string | undefined) => {
     if (value === undefined) return;
+    if (expectedEchoRef.current !== null && value === expectedEchoRef.current) {
+      expectedEchoRef.current = null;
+      lastValueRef.current = value;
+      return;
+    }
+    expectedEchoRef.current = null;
     lastValueRef.current = value;
     setYamlText(value);
     debouncedSyncFromYaml();
@@ -78,7 +89,10 @@ export default function YamlEditor() {
   useEffect(() => {
     const editor = editorRef.current;
     if (editor && yamlText !== lastValueRef.current) {
+      expectedEchoRef.current = yamlText;
+      const vs = editor.saveViewState?.();
       editor.setValue(yamlText);
+      if (vs) editor.restoreViewState?.(vs);
       lastValueRef.current = yamlText;
     }
   }, [yamlText]);
@@ -93,6 +107,7 @@ export default function YamlEditor() {
 
   useEffect(() => {
     return () => {
+      if (useDomainStore.getState().yamlPendingSync) useDomainStore.getState().syncFromYaml();
       const model = editorRef.current?.getModel();
       if (model && monacoRef.current) {
         monacoRef.current.editor.setModelMarkers(model, MARKER_OWNER, []);

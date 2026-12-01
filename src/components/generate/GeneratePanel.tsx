@@ -241,7 +241,7 @@ export default function GeneratePanel() {
             />
           )}
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 min-h-[180px]">
           {selected ? (
             selected.content.length > PREVIEW_CAP ? (
               <p className="p-3 text-xs text-muted-foreground">

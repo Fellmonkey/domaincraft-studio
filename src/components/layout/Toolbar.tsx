@@ -93,8 +93,7 @@ export default function Toolbar() {
   };
 
   const handleExport = () => {
-    const yamlText = useDomainStore.getState().yamlText;
-    exportYaml(yamlText);
+    exportYaml(exportYamlText(useDomainStore.getState()));
   };
 
   const handleShare = async () => {

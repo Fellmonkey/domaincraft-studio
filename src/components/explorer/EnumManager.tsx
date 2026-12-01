@@ -92,7 +92,7 @@ export default function EnumManager() {
                 placeholder="Add value..."
                 className="flex-1"
               />
-              <Button onClick={() => handleAddValue(name)} size="sm">+</Button>
+              <Button onClick={() => handleAddValue(name)} size="sm" title="Add value">+</Button>
             </div>
           </div>
         ))}
