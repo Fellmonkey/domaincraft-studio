@@ -35,7 +35,7 @@ export default function Button({ variant = 'primary', size = 'md', className = '
   const derivedAriaLabel = ariaLabel ?? (hasText(children) ? undefined : title);
   return (
     <button
-      className={`rounded font-medium transition-colors text-xs disabled:opacity-40 disabled:cursor-not-allowed ${variants[variant]} ${sizeClasses} ${className}`}
+      className={`rounded font-medium transition-[transform,background-color,border-color,color,opacity,box-shadow] duration-150 ease-out active:scale-[0.97] text-xs disabled:opacity-40 disabled:cursor-not-allowed ${variants[variant]} ${sizeClasses} ${className}`}
       title={title}
       aria-label={derivedAriaLabel}
       {...props}

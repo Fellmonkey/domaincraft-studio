@@ -1,10 +1,12 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { BaseEdge, getBezierPath, type EdgeProps } from '@xyflow/react';
 
 interface CrowFootData {
   sourceCardinality?: 'one' | 'many';
   targetCardinality?: 'one' | 'many';
 }
+
+const seenEdgeIds = new Set<string>();
 
 function CrowFootEdgeInner({
   id,
@@ -20,6 +22,7 @@ function CrowFootEdgeInner({
   style,
   label,
 }: EdgeProps) {
+  const freshRef = useRef<boolean | undefined>(undefined);
   // Self-referencing relation: source and target handles sit on the same node
   // (bottom source, top target), so a bezier between them collapses to a line
   // behind the node. Draw an explicit loop arcing out to the right instead.
@@ -43,6 +46,14 @@ function CrowFootEdgeInner({
   const sourceCardinality = crowData.sourceCardinality ?? 'one';
   const targetCardinality = crowData.targetCardinality ?? 'many';
 
+  if (freshRef.current === undefined) {
+    freshRef.current = !seenEdgeIds.has(id);
+    // eslint-disable-next-line react-hooks/refs
+    if (freshRef.current) seenEdgeIds.add(id);
+  }
+  // eslint-disable-next-line react-hooks/refs
+  const fresh = freshRef.current;
+
   return (
     <>
       <BaseEdge
@@ -50,7 +61,7 @@ function CrowFootEdgeInner({
         path={edgePath}
         markerStart={`url(#crow-foot-${sourceCardinality})`}
         markerEnd={`url(#crow-foot-${targetCardinality})`}
-        style={{ stroke: 'hsl(var(--muted-foreground))', ...style }}
+        style={{ stroke: 'hsl(var(--muted-foreground))', ...style, ...(fresh ? { animation: 'motion-fade-in 180ms var(--ease-out)' } : {}) }}
       />
       {typeof label === 'string' && (
         <text
@@ -65,6 +76,7 @@ function CrowFootEdgeInner({
             paintOrder: 'stroke',
             stroke: 'hsl(var(--card))',
             strokeWidth: 3,
+            ...(fresh ? { animation: 'motion-fade-in 180ms var(--ease-out)' } : {}),
           }}
         >
           {label}

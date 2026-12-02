@@ -43,6 +43,7 @@ function saveViews(views: DiagramView[]): void {
 }
 import { parseFieldDefinition } from '@/lib/yaml-parser';
 import { relationNeighbors } from '@/lib/canvas-helpers';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 
 const nodeTypes = { entity: EntityNode };
 
@@ -55,6 +56,7 @@ export default function Canvas() {
   const setSelectedNode = useCanvasStore((s) => s.setSelectedNode);
   const layoutRevision = useCanvasStore((s) => s.layoutRevision);
   const { fitView } = useReactFlow();
+  const reduceMotion = useReducedMotion();
   const schemaVersion = useDomainStore((s) => s.schemaVersion);
   const entities = useDomainStore((s) => s.schema.entities);
   const selectEntity = useDomainStore((s) => s.selectEntity);
@@ -81,9 +83,9 @@ export default function Canvas() {
   useEffect(() => {
     if (layoutRevision !== fitRef.current && nodes.length > 0) {
       fitRef.current = layoutRevision;
-      fitView({ padding: 0.2, duration: 300 });
+      fitView({ padding: 0.2, duration: reduceMotion ? 0 : 300 });
     }
-  }, [layoutRevision, nodes.length, fitView]);
+  }, [layoutRevision, nodes.length, fitView, reduceMotion]);
 
   useEffect(() => {
     setSelectedNode(selectedEntity);
@@ -141,12 +143,12 @@ export default function Canvas() {
         const incident = e.source === selectedEntity || e.target === selectedEntity;
         return {
           ...e,
-          animated: incident,
+          animated: incident && !reduceMotion,
           style: incident ? { strokeWidth: 2 } : { opacity: 0.25 },
         };
       }),
     };
-  }, [nodes, edges, selectedEntity, activeView]);
+  }, [nodes, edges, selectedEntity, activeView, reduceMotion]);
 
   const onNodeClick = useCallback((_: React.MouseEvent, node: { data: Record<string, unknown> }) => {
     const name = node.data.name;
@@ -176,7 +178,7 @@ export default function Canvas() {
     <div className="w-full h-full relative">
       {Object.keys(entities).length === 0 && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <p className="text-sm text-muted-foreground text-center px-4">
+          <p className="text-sm text-muted-foreground text-center px-4 motion-fade-in">
             No entities yet — add one in the Explorer or press Ctrl+K
           </p>
         </div>
@@ -187,7 +189,7 @@ export default function Canvas() {
             type="button"
             aria-pressed={activeView === null}
             onClick={() => setActiveViewId(null)}
-            className={`rounded-full px-2 py-0.5 text-[11px] border ${
+            className={`rounded-full px-2 py-0.5 text-[11px] border transition-[background-color,border-color,color] duration-150 ease ${
               activeView === null
                 ? 'bg-blue-500/15 border-blue-500/50 font-medium'
                 : 'border-themed bg-themed-card hover:bg-accent/50'
@@ -198,7 +200,7 @@ export default function Canvas() {
           {views.map((view) => (
             <span
               key={view.id}
-              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] ${
+              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] transition-[background-color,border-color,color] duration-150 ease ${
                 activeViewId === view.id
                   ? 'bg-blue-500/15 border-blue-500/50 font-medium'
                   : 'border-themed bg-themed-card hover:bg-accent/50'

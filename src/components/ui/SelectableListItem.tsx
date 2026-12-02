@@ -9,6 +9,8 @@ interface SelectableListItemProps {
   onClick: () => void;
   onDelete?: () => void;
   icon?: ReactNode;
+  className?: string;
+  onAnimationEnd?: () => void;
 }
 
 export default function SelectableListItem({
@@ -18,6 +20,8 @@ export default function SelectableListItem({
   onClick,
   onDelete,
   icon,
+  className,
+  onAnimationEnd,
 }: SelectableListItemProps) {
   return (
     <div
@@ -25,6 +29,7 @@ export default function SelectableListItem({
       tabIndex={0}
       aria-pressed={isSelected}
       onClick={onClick}
+      onAnimationEnd={onAnimationEnd}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
@@ -32,11 +37,11 @@ export default function SelectableListItem({
           onClick();
         }
       }}
-      className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer text-xs group transition-all duration-100 ${
+      className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer text-xs group transition-colors duration-100 ease-out ${
         isSelected
-          ? 'bg-blue-500/10 border-l-2 border-blue-500 pl-1.5'
+          ? 'bg-blue-500/10 border-l-2 border-blue-500'
           : 'border-l-2 border-transparent hover:bg-accent/50'
-      }`}
+      } ${className ?? ''}`}
     >
       {icon}
       <div className="flex-1 min-w-0">
@@ -51,7 +56,7 @@ export default function SelectableListItem({
         <Button
           variant="destructive"
           title={`Delete ${name}`}
-          className="p-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 transition-opacity"
+          className="p-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 duration-150 ease-out"
           onClick={(e) => {
             e.stopPropagation();
             onDelete();

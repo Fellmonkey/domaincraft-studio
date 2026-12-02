@@ -22,7 +22,7 @@ const GeneratePanel = lazy(() => import('@/components/generate/GeneratePanel'));
 function LoadingFallback() {
   return (
     <div className="flex items-center justify-center h-full w-full">
-      <div className="animate-pulse text-muted-foreground text-sm">Loading...</div>
+      <div className="animate-pulse motion-reduce:animate-none text-muted-foreground text-sm">Loading...</div>
     </div>
   );
 }
@@ -79,19 +79,23 @@ export default function AppLayout() {
       >
         <Toolbar />
         <div className="flex flex-1 min-h-0">
-          {leftPanelOpen && (
-            <div className="w-64 border-r border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card hover:bg-accent/5 transition-colors max-lg:absolute max-lg:left-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl">
-              <button
-                type="button"
-                className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
-                aria-label="Close explorer panel"
-                onClick={() => useUIStore.getState().setLeftPanelOpen(false)}
-              >
-                <X size={16} />
-              </button>
-              <Explorer />
-            </div>
-          )}
+          <div
+            className={`w-64 border-r border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:left-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
+              leftPanelOpen
+                ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
+                : 'max-lg:-translate-x-full max-lg:invisible max-lg:pointer-events-none lg:hidden [transition-delay:0ms,0ms,300ms]'
+            }`}
+          >
+            <button
+              type="button"
+              className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
+              aria-label="Close explorer panel"
+              onClick={() => useUIStore.getState().setLeftPanelOpen(false)}
+            >
+              <X size={16} />
+            </button>
+            <Explorer />
+          </div>
 
           <div className="flex-1 min-w-0 flex flex-col">
             {viewMode === 'api' ? (
@@ -117,19 +121,23 @@ export default function AppLayout() {
             <ValidationErrors />
           </div>
 
-          {rightPanelOpen && (
-            <div className="w-80 max-lg:w-[85vw] border-l border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card hover:bg-accent/5 transition-colors max-lg:absolute max-lg:right-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl">
-              <button
-                type="button"
-                className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
-                aria-label="Close inspector panel"
-                onClick={() => useUIStore.getState().setRightPanelOpen(false)}
-              >
-                <X size={16} />
-              </button>
-              <Inspector />
-            </div>
-          )}
+          <div
+            className={`w-80 max-lg:w-[85vw] border-l border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:right-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
+              rightPanelOpen
+                ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
+                : 'max-lg:translate-x-full max-lg:invisible max-lg:pointer-events-none lg:hidden [transition-delay:0ms,0ms,300ms]'
+            }`}
+          >
+            <button
+              type="button"
+              className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
+              aria-label="Close inspector panel"
+              onClick={() => useUIStore.getState().setRightPanelOpen(false)}
+            >
+              <X size={16} />
+            </button>
+            <Inspector />
+          </div>
         </div>
 
         <Suspense fallback={null}>

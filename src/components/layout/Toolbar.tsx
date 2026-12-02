@@ -1,7 +1,6 @@
 import { useUIStore } from '@/stores/ui-store';
 import { useDomainStore, isModelDirty, exportYamlText } from '@/stores/domain-store';
 import { useCanvasStore } from '@/stores/canvas-store';
-import { useReactFlow } from '@xyflow/react';
 import {
   PanelLeft,
   PanelRight,
@@ -67,7 +66,6 @@ export default function Toolbar() {
   const setYamlText = useDomainStore((s) => s.setYamlText);
   const syncFromYaml = useDomainStore((s) => s.syncFromYaml);
   const autoLayout = useCanvasStore((s) => s.autoLayout);
-  const { fitView } = useReactFlow();
   const wasmVersion = getWasmVersion();
   const canUndo = useDomainStore((s) => s.canUndo);
   const canRedo = useDomainStore((s) => s.canRedo);
@@ -83,7 +81,6 @@ export default function Toolbar() {
 
   const handleAutoLayout = (direction: 'TB' | 'LR') => {
     autoLayout(direction);
-    setTimeout(() => fitView({ duration: 400, padding: 0.15 }), 100);
   };
 
   const handleToggleDirection = () => {
@@ -260,7 +257,7 @@ export default function Toolbar() {
               : 'Share links need a secure context (https or localhost) in a modern browser'
           }
         >
-          {linkCopied ? <Check size={16} className="text-emerald-500" /> : <Link2 size={16} />}
+          {linkCopied ? <Check size={16} className="text-emerald-500 motion-fade-in" /> : <Link2 size={16} />}
         </Button>
         <span className="sr-only" role="status">{linkCopied ? 'Share link copied' : ''}</span>
         <Button

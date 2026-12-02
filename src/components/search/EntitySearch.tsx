@@ -37,7 +37,7 @@ export default function EntitySearch() {
       {...dialogProps}
       aria-labelledby="entity-search-title"
       style={{ color: 'hsl(var(--foreground))' }}
-      className="fixed left-1/2 top-[12vh] m-0 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-themed bg-themed-card p-0 shadow-2xl"
+      className="fixed left-1/2 top-[12vh] m-0 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-themed bg-themed-card p-0 shadow-2xl palette-dialog"
     >
       <h2 id="entity-search-title" className="sr-only">Search entities</h2>
       <div className="flex items-center gap-2 px-3 border-b border-themed">
