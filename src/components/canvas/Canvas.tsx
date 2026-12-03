@@ -101,7 +101,7 @@ export default function Canvas() {
     if (!selectedEntity) return;
     const members = new Set([selectedEntity, ...relationNeighbors(edges, selectedEntity)]);
     const view: DiagramView = {
-      id: `${Date.now()}`,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: `View ${views.length + 1}`,
       entities: [...members].sort(),
     };

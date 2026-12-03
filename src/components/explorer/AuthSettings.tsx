@@ -13,7 +13,16 @@ export default function AuthSettings() {
   const updateAuth = useDomainStore((s) => s.updateAuth);
 
   return (
-    <FormSection label="Auth">
+    <FormSection
+      label="Auth"
+      collapsible
+      defaultOpen
+      summary={
+        auth?.type === 'jwt'
+          ? `JWT · ${auth.entity || 'auto'} · ${auth.roles?.length || 0} roles`
+          : 'None'
+      }
+    >
       <Select
         label="Type"
         value={auth?.type || 'none'}
@@ -24,7 +33,7 @@ export default function AuthSettings() {
       </Select>
 
       {auth?.type !== 'none' && (
-        <>
+        <div className="space-y-3 motion-expand">
           <Select
             label="Auth Entity"
             value={auth?.entity || ''}
@@ -60,7 +69,7 @@ export default function AuthSettings() {
               ))}
             </div>
           </div>
-        </>
+        </div>
       )}
     </FormSection>
   );

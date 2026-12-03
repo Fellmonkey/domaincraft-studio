@@ -8,7 +8,12 @@ export default function CorsSettings() {
   const updateProject = useDomainStore((s) => s.updateProject);
 
   return (
-    <FormSection label="CORS">
+    <FormSection
+      label="CORS"
+      collapsible
+      defaultOpen={false}
+      summary={cors?.enabled ? `${cors.origins?.length || 0} origins` : 'Off'}
+    >
       <Checkbox
         checked={cors?.enabled || false}
         onChange={(checked) =>
@@ -20,7 +25,7 @@ export default function CorsSettings() {
       />
 
       {cors?.enabled && (
-        <div>
+        <div className="motion-expand">
           <label className="text-xs text-muted-foreground mb-1 block">Origins</label>
           <TagInput
             tags={cors.origins || []}

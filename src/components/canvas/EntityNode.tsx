@@ -153,7 +153,7 @@ function EntityNode({ data, selected }: NodeProps) {
   }
   // eslint-disable-next-line react-hooks/refs
   const freshNode = freshRef.current;
-  const activeFeatures = features.filter((f): f is FeatureId => f in featureConfig);
+  const activeFeatures = [...new Set(features)].filter((f): f is FeatureId => f in featureConfig);
   const isSelected = selected;
   const targetPosition = layoutDirection === 'LR' ? Position.Left : Position.Top;
   const sourcePosition = layoutDirection === 'LR' ? Position.Right : Position.Bottom;

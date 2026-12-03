@@ -23,6 +23,7 @@ export default function SeedEditor({ entityName }: Props) {
   const fieldNames = Object.keys(fields);
   const [adding, setAdding] = useState(false);
   const [newEntry, setNewEntry] = useState<Record<string, string>>({});
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const parsedByField = useMemo(() => {
     const map = new Map<string, ParsedField>();
@@ -47,6 +48,7 @@ export default function SeedEditor({ entityName }: Props) {
     }
     if (Object.keys(entry).length === 0) return;
     addSeedEntry(entityName, entry);
+    setJustAdded(String(seed.length));
     setNewEntry({});
     setAdding(false);
   };
@@ -62,7 +64,7 @@ export default function SeedEditor({ entityName }: Props) {
       return (
         <Select value={displayValue} onChange={(e) => onTextChange(e.target.value)} className="flex-1">
           <option value="">-- Select --</option>
-          {enumValues.map((v) => (
+          {[...new Set(enumValues)].map((v) => (
             <option key={v} value={v}>{v}</option>
           ))}
           {displayValue !== '' && !enumValues.includes(displayValue) && (
@@ -107,8 +109,9 @@ export default function SeedEditor({ entityName }: Props) {
 
       {seed.map((entry, idx) => (
         <div
-          key={JSON.stringify(entry)}
-          className="rounded border p-2 space-y-1 text-xs"
+          key={idx}
+          onAnimationEnd={() => setJustAdded(null)}
+          className={`rounded border p-2 space-y-1 text-xs ${String(idx) === justAdded ? 'motion-rise' : ''}`}
         >
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">Entry {idx + 1}</span>
@@ -116,15 +119,15 @@ export default function SeedEditor({ entityName }: Props) {
               variant="destructive"
               size="icon"
               title={`Delete seed entry ${idx + 1}`}
-              onClick={() => removeSeedEntry(entityName, idx)}
+              onClick={() => { removeSeedEntry(entityName, idx); setJustAdded(null); }}
             >
               <Trash2 size={10} />
             </Button>
           </div>
           <div className="space-y-1">
             {Object.entries(entry).map(([key, val]) => (
-              <div key={key} className="flex gap-1 items-center">
-                <span className="text-muted-foreground w-24 truncate">{key}:</span>
+              <div key={key} className="flex flex-col gap-1">
+                <span className="block text-[11px] text-muted-foreground truncate">{key}:</span>
                 {renderValueInput(key, formatSeedValue(val), (text) => {
                   const updated = {
                     ...entry,
@@ -139,7 +142,7 @@ export default function SeedEditor({ entityName }: Props) {
       ))}
 
       {adding && (
-        <div className="rounded border p-2 space-y-1.5">
+        <div className="rounded border p-2 space-y-1.5 motion-expand">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium">New seed entry</span>
             <Button
@@ -153,8 +156,8 @@ export default function SeedEditor({ entityName }: Props) {
             </Button>
           </div>
           {fieldNames.map((fname) => (
-            <div key={fname} className="flex gap-1 items-center">
-              <span className="text-muted-foreground w-24 truncate text-xs">{fname}:</span>
+            <div key={fname} className="flex flex-col gap-1">
+              <span className="block text-[11px] text-muted-foreground truncate">{fname}:</span>
               {renderValueInput(fname, newEntry[fname] || '', (text) =>
                 setNewEntry({ ...newEntry, [fname]: text }),
               )}

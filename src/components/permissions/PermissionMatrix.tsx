@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDomainStore } from '@/stores/domain-store';
 import { useShallow } from 'zustand/react/shallow';
 import { SPECMETA } from '@/lib/specmeta';
@@ -20,6 +21,7 @@ export default function PermissionMatrix({ entityName }: { entityName: string })
   const permissions = entity?.permissions || {};
 
   const allRoles = useDomainStore(useShallow((s) => s.getAllRoles()));
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   if (!entity) return null;
 
@@ -40,6 +42,7 @@ export default function PermissionMatrix({ entityName }: { entityName: string })
     const role = (roleName || '').trim();
     if (!role || allRoles.includes(role)) return;
     addRoleToEntity(entityName, role);
+    setJustAdded(role);
   };
 
   const currentAuthRoles = authRoles || [];
@@ -89,7 +92,7 @@ export default function PermissionMatrix({ entityName }: { entityName: string })
             </thead>
             <tbody>
               {allRoles.map((role) => (
-                <tr key={role} className="border-b border-themed">
+                <tr key={role} onAnimationEnd={() => setJustAdded(null)} className={`border-b border-themed ${role === justAdded ? 'motion-fade-in' : ''}`}>
                   <td className="py-1.5 pr-2 font-medium">
                     <span className={role === '*' ? 'text-blue-500' : role.startsWith('@') ? 'text-amber-500' : ''}>
                       {role}

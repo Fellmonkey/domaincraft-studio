@@ -8,7 +8,12 @@ export default function VersioningSettings() {
   const updateProject = useDomainStore((s) => s.updateProject);
 
   return (
-    <FormSection label="API Versioning">
+    <FormSection
+      label="API Versioning"
+      collapsible
+      defaultOpen={false}
+      summary={versioning?.enabled ? (versioning.default_version || 'On') : 'Off'}
+    >
       <Checkbox
         checked={versioning?.enabled ?? false}
         onChange={(checked) =>
@@ -20,16 +25,18 @@ export default function VersioningSettings() {
       />
 
       {versioning?.enabled && (
-        <Input
-          label="Default Version"
-          value={versioning.default_version || ''}
-          onChange={(e) =>
-            updateProject({
-              versioning: { ...versioning, default_version: e.target.value || undefined },
-            })
-          }
-          placeholder="1.0"
-        />
+        <div className="motion-expand">
+          <Input
+            label="Default Version"
+            value={versioning.default_version || ''}
+            onChange={(e) =>
+              updateProject({
+                versioning: { ...versioning, default_version: e.target.value || undefined },
+              })
+            }
+            placeholder="1.0"
+          />
+        </div>
       )}
     </FormSection>
   );

@@ -11,7 +11,12 @@ export default function CacheSettings() {
   const updateProject = useDomainStore((s) => s.updateProject);
 
   return (
-    <FormSection label="Cache">
+    <FormSection
+      label="Cache"
+      collapsible
+      defaultOpen={false}
+      summary={cache?.enabled ? (cache.provider || 'On') : 'Off'}
+    >
       <Checkbox
         checked={cache?.enabled || false}
         onChange={(checked) =>
@@ -23,7 +28,7 @@ export default function CacheSettings() {
       />
 
       {cache?.enabled && (
-        <>
+        <div className="space-y-3 motion-expand">
           <Select
             label="Provider"
             value={cache.provider || ''}
@@ -62,7 +67,7 @@ export default function CacheSettings() {
             placeholder="300"
             min={0}
           />
-        </>
+        </div>
       )}
     </FormSection>
   );

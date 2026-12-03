@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import Editor from '@monaco-editor/react';
-import { AlertTriangle, Check, Copy, Download, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, Loader2, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Checkbox from '@/components/ui/Checkbox';
@@ -48,6 +48,7 @@ export default function GeneratePanel() {
   const [generating, setGenerating] = useState(false);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [cmdCopied, setCmdCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const [generatedBridge, setGeneratedBridge] = useState('');
   const [generatedWithAdmin, setGeneratedWithAdmin] = useState(false);
   const [generatedVersion, setGeneratedVersion] = useState<number | null>(null);
@@ -109,6 +110,8 @@ export default function GeneratePanel() {
     if (files.length === 0) return;
     const project = sanitizeFilename(useDomainStore.getState().schema.project.name);
     downloadZip(files, `${project}-${generatedBridge || bridgeId}${generatedWithAdmin ? '+admin' : ''}.zip`);
+    setDownloaded(true);
+    setTimeout(() => setDownloaded(false), 2000);
   };
 
   const cliCommand =
@@ -137,7 +140,7 @@ export default function GeneratePanel() {
       {...dialogProps}
       aria-labelledby="generate-title"
       style={{ color: 'hsl(var(--foreground))' }}
-      className="@container fixed inset-y-0 right-0 left-auto m-0 h-full w-[780px] max-w-[94vw] flex-col border-l border-themed bg-themed-card p-0 shadow-2xl [open]:flex"
+      className="@container fixed inset-y-0 right-0 left-auto m-0 h-full w-[780px] max-w-[94vw] flex-col border-l border-themed bg-themed-card p-0 shadow-2xl [open]:flex generate-drawer"
     >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-themed">
         <h2 id="generate-title" className="text-sm font-semibold">Generate preview</h2>
@@ -179,14 +182,14 @@ export default function GeneratePanel() {
           )}
         </div>
         <Button onClick={handleGenerate} disabled={generating}>
-          {generating ? 'Generating…' : 'Generate'}
+          {generating ? <><Loader2 className="animate-spin motion-reduce:animate-none" size={14} /> Generating…</> : 'Generate'}
         </Button>
         <Button variant="ghost" onClick={handleDownload} disabled={files.length === 0} title="Download generated project as zip">
-          <Download size={14} /> Download .zip
+          {downloaded ? <Check size={14} className="text-emerald-500 motion-fade-in" /> : <Download size={14} />} Download .zip
         </Button>
         <span className="flex-1" />
         {files.length > 0 && (
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
+          <span className="text-xs text-muted-foreground whitespace-nowrap motion-fade-in">
             {files.length} files · {(totalBytes / 1024).toFixed(0)} KB
             {modelStale && <span className="text-amber-500"> · model changed — regenerate</span>}
           </span>
@@ -194,7 +197,7 @@ export default function GeneratePanel() {
       </div>
 
       {bridgeId.startsWith('csharp') && (
-        <div className="px-3 py-2 text-xs border-b border-themed flex items-start gap-2">
+        <div className="px-3 py-2 text-xs border-b border-themed flex items-start gap-2 motion-expand">
           <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
           <div>
             <span>
@@ -204,7 +207,7 @@ export default function GeneratePanel() {
             <span className="flex items-center gap-1 mt-1">
               <code className="font-mono bg-themed-muted rounded px-1.5 py-0.5">{cliCommand}</code>
               <Button variant="ghost" size="icon" onClick={handleCopyCommand} title="Copy CLI command">
-                {cmdCopied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                {cmdCopied ? <Check size={12} className="text-emerald-500 motion-fade-in" /> : <Copy size={12} />}
               </Button>
             </span>
           </div>
@@ -212,13 +215,13 @@ export default function GeneratePanel() {
       )}
 
       {error && (
-        <div className="px-3 py-2 text-xs border-b border-themed text-red-400 whitespace-pre-wrap break-words">
+        <div className="px-3 py-2 text-xs border-b border-themed text-red-400 whitespace-pre-wrap break-words motion-expand">
           {error}
         </div>
       )}
 
       {genWarnings.length > 0 && (
-        <ul className="px-3 py-2 text-xs border-b border-themed text-amber-500 space-y-0.5">
+        <ul className="px-3 py-2 text-xs border-b border-themed text-amber-500 space-y-0.5 motion-expand">
           {genWarnings.map((w, i) => (
             <li key={i}>⚠ {w}</li>
           ))}
@@ -241,7 +244,7 @@ export default function GeneratePanel() {
             />
           )}
         </div>
-        <div className="flex-1 min-w-0 min-h-[180px]">
+        <div className={`flex-1 min-w-0 min-h-[180px] transition-opacity duration-150 ease-out ${generating ? 'opacity-60' : ''}`}>
           {selected ? (
             selected.content.length > PREVIEW_CAP ? (
               <p className="p-3 text-xs text-muted-foreground">

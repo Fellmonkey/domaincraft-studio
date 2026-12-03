@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, File, FileCode2, FileJson, FileText, Folder, FolderOpen } from 'lucide-react';
+import { ChevronRight, File, FileCode2, FileJson, FileText, Folder, FolderOpen } from 'lucide-react';
 import { buildFileTree, type FileTreeNode } from '@/lib/file-tree';
 
 function FileIcon({ name }: { name: string }) {
@@ -13,13 +13,14 @@ function FileIcon({ name }: { name: string }) {
 
 interface RowProps {
   node: FileTreeNode;
+  depth: number;
   collapsed: ReadonlySet<string>;
   onToggle: (path: string) => void;
   selectedPath: string | null;
   onSelect: (path: string) => void;
 }
 
-function TreeRow({ node, collapsed, onToggle, selectedPath, onSelect }: RowProps) {
+function TreeRow({ node, depth, collapsed, onToggle, selectedPath, onSelect }: RowProps) {
   const expanded = !collapsed.has(node.path);
 
   if (node.isDir) {
@@ -34,11 +35,10 @@ function TreeRow({ node, collapsed, onToggle, selectedPath, onSelect }: RowProps
           className="flex w-full items-center gap-1 rounded py-0.5 pl-1 pr-2 text-left text-xs hover:bg-accent/50"
           title={node.path}
         >
-          {expanded ? (
-            <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight size={12} className="shrink-0 text-muted-foreground" />
-          )}
+          <ChevronRight
+            size={12}
+            className={`shrink-0 text-muted-foreground transition-transform duration-125 ease-out ${expanded ? 'rotate-90' : ''}`}
+          />
           {expanded ? (
             <FolderOpen size={13} className="shrink-0 text-sky-500" />
           ) : (
@@ -48,12 +48,12 @@ function TreeRow({ node, collapsed, onToggle, selectedPath, onSelect }: RowProps
           <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{node.fileCount}</span>
         </button>
         {expanded && (
-          <div className="ml-[13px] border-l border-themed/60 pl-1">
+          <div className="ml-[13px] border-l border-themed/60 pl-1 motion-fade-in">
             {node.children.map((child) => (
               <TreeRow
                 key={child.path}
                 node={child}
-
+                depth={depth + 1}
                 collapsed={collapsed}
                 onToggle={onToggle}
                 selectedPath={selectedPath}
@@ -73,7 +73,11 @@ function TreeRow({ node, collapsed, onToggle, selectedPath, onSelect }: RowProps
       role="treeitem"
       aria-selected={selected}
       onClick={() => onSelect(node.path)}
-      className={`flex w-full items-center gap-1.5 rounded py-0.5 pl-1 pr-2 text-left text-xs ${
+      style={{
+        animationDelay: `${Math.min(depth * 30, 160)}ms`,
+        animationFillMode: 'backwards',
+      }}
+      className={`motion-fade-in flex w-full items-center gap-1.5 rounded py-0.5 pl-1 pr-2 text-left text-xs ${
         selected ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
       }`}
       title={node.path}
@@ -114,7 +118,7 @@ export default function FileTree({
         <TreeRow
           key={node.path}
           node={node}
-
+          depth={0}
           collapsed={collapsed}
           onToggle={toggle}
           selectedPath={selectedPath}

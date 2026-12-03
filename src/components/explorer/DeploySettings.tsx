@@ -6,8 +6,13 @@ export default function DeploySettings() {
   const deploy = useDomainStore((s) => s.schema.project.deploy);
   const updateProject = useDomainStore((s) => s.updateProject);
 
+  const summary =
+    !deploy?.domain && !deploy?.port
+      ? 'Not set'
+      : `${deploy?.domain || '—'}:${deploy?.port ?? '—'}`;
+
   return (
-    <FormSection label="Deploy">
+    <FormSection label="Deploy" collapsible defaultOpen={false} summary={summary}>
       <Input
         label="Domain"
         value={deploy?.domain || ''}

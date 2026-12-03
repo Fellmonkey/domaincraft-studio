@@ -14,7 +14,7 @@ export default function Checkbox({ checked, onChange, label, className = '', dis
       checked={checked}
       disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
-      className="rounded disabled:opacity-40"
+      className="rounded disabled:opacity-40 transition-transform duration-100 ease-out active:scale-90"
       title={disabled ? hint : undefined}
     />
   );

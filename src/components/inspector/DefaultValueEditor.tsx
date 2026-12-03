@@ -34,7 +34,7 @@ export default function DefaultValueEditor({ parsed, enums, onValidationChange }
         onChange={(e) => onValidationChange('default', e.target.value || null)}
       >
         <option value="">-- None --</option>
-        {enumValues.map((val) => (
+        {[...new Set(enumValues)].map((val) => (
           <option key={val} value={val}>{val}</option>
         ))}
       </Select>

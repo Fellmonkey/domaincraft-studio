@@ -17,8 +17,13 @@ export default function PaginationSettings() {
     });
   };
 
+  const summary =
+    pagination?.default_page_size === undefined && pagination?.max_page_size === undefined
+      ? 'Not set'
+      : `${pagination?.default_page_size ?? '—'}/${pagination?.max_page_size ?? '—'}`;
+
   return (
-    <FormSection label="Pagination">
+    <FormSection label="Pagination" collapsible defaultOpen={false} summary={summary}>
       <Input
         label="Default Page Size"
         type="number"

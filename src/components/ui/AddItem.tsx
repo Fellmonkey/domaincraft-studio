@@ -32,7 +32,7 @@ export default function AddItem({ label, placeholder, onAdd, validate }: AddItem
         </Button>
       </div>
       {show && (
-        <div className="flex gap-1">
+        <div className="flex gap-1 motion-expand">
           <Input
             value={value}
             onChange={(e) => setValue(e.target.value)}

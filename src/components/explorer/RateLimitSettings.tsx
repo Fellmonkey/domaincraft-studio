@@ -11,7 +11,16 @@ export default function RateLimitSettings() {
   const updateProject = useDomainStore((s) => s.updateProject);
 
   return (
-    <FormSection label="Rate Limit">
+    <FormSection
+      label="Rate Limit"
+      collapsible
+      defaultOpen={false}
+      summary={
+        rateLimit?.enabled
+          ? `${rateLimit.permit_limit ?? '—'}/${rateLimit.window_seconds ?? '—'}`
+          : 'Off'
+      }
+    >
       <Checkbox
         checked={rateLimit?.enabled ?? false}
         onChange={(checked) =>
@@ -23,7 +32,7 @@ export default function RateLimitSettings() {
       />
 
       {rateLimit?.enabled && (
-        <>
+        <div className="space-y-3 motion-expand">
           <Select
             label="Policy"
             value={rateLimit.policy || 'fixed'}
@@ -63,7 +72,7 @@ export default function RateLimitSettings() {
             placeholder="60"
             min={1}
           />
-        </>
+        </div>
       )}
     </FormSection>
   );

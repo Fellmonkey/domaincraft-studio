@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { useDomainStore } from '@/stores/domain-store';
 import { buildApiSurface, type ApiRow } from '@/lib/api-surface';
 import { buildDataDictionary, buildMermaidErDiagram } from '@/lib/export-pack';
@@ -44,7 +44,7 @@ function RowTable({ rows, onRowClick }: { rows: ApiRow[]; onRowClick?: (row: Api
           {rows.map((r, i) => (
             <tr
               key={`${r.entity}-${r.method}-${r.path}-${i}`}
-              className={`border-b border-themed/50 ${onRowClick ? 'cursor-pointer hover:bg-accent/40' : ''}`}
+              className={`border-b border-themed/50 transition-colors duration-125 ease ${onRowClick ? 'cursor-pointer hover:bg-accent/40' : ''}`}
               onClick={onRowClick ? () => onRowClick(r) : undefined}
               title={onRowClick ? 'Simulate this endpoint' : undefined}
             >
@@ -72,6 +72,7 @@ export default function ApiSurface() {
   const surface = useMemo(() => buildApiSurface(schema), [schema]);
   const [tab, setTab] = useState<'surface' | 'simulate'>('surface');
   const [preset, setPreset] = useState<SimPreset | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
   const hasEntities = surface.entities.length > 0;
 
   const sanitize = (name: string) =>
@@ -92,6 +93,8 @@ export default function ApiSurface() {
       ],
       `${base}-export-pack.zip`,
     );
+    setDownloaded(true);
+    setTimeout(() => setDownloaded(false), 2000);
   };
 
   const simulateRow = (row: ApiRow) => {
@@ -118,7 +121,7 @@ export default function ApiSurface() {
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-[background-color,color,box-shadow] duration-125 ease ${
                 tab === t.id ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -134,7 +137,7 @@ export default function ApiSurface() {
           <Download size={13} /> ER diagram .mmd
         </Button>
         <Button variant="ghost" size="sm" onClick={handleExportPack} disabled={!hasEntities} title="Download both as zip">
-          <Download size={13} /> Export pack .zip
+          {downloaded ? <Check size={13} className="text-emerald-500 motion-fade-in" /> : <Download size={13} />} Export pack .zip
         </Button>
       </div>
 

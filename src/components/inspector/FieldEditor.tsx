@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 import { useDomainStore } from '@/stores/domain-store';
 import { SPECMETA } from '@/lib/specmeta';
@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Checkbox from '@/components/ui/Checkbox';
+import FormSection from '@/components/ui/FormSection';
 import NumericBoundEditor from './NumericBoundEditor';
 import FormatValidator from './FormatValidator';
 import DefaultValueEditor from './DefaultValueEditor';
@@ -22,6 +23,14 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(fieldName);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [typeEpoch, setTypeEpoch] = useState(0);
+  const prevTypeRef = useRef(localParsed.type);
+  useEffect(() => {
+    if (prevTypeRef.current !== localParsed.type) {
+      prevTypeRef.current = localParsed.type;
+      setTypeEpoch((epoch) => epoch + 1);
+    }
+  }, [localParsed.type]);
 
   const commitRename = useCallback(() => {
     // Guard against a blur firing after a successful rename already applied:
@@ -91,6 +100,7 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
         {renaming ? (
           <>
             <Input
+              className="rename-field"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => {
@@ -145,45 +155,69 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
         </p>
       )}
 
-      <Select
-        label="Type"
-        value={localParsed.type}
-        onChange={(e) => handleTypeChange(e.target.value)}
-      >
-        {SPECMETA.primitiveFieldTypes.map((t) => (
-          <option key={t} value={t}>{t}</option>
-        ))}
-        <option value="relation">relation</option>
-        <option value="enum">enum</option>
-      </Select>
+      <FormSection label="Type & relation" collapsible defaultOpen>
+        <Select
+          label="Type"
+          value={localParsed.type}
+          onChange={(e) => handleTypeChange(e.target.value)}
+        >
+          {SPECMETA.primitiveFieldTypes.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+          <option value="relation">relation</option>
+          <option value="enum">enum</option>
+        </Select>
 
-      {canBeArray && (
-        <Checkbox
-          checked={localParsed.isArray || false}
-          onChange={(checked) => applyUpdate({ ...localParsed, isArray: checked })}
-          label="Array (list of values)"
-        />
-      )}
+        {canBeArray && (
+          <Checkbox
+            checked={localParsed.isArray || false}
+            onChange={(checked) => applyUpdate({ ...localParsed, isArray: checked })}
+            label="Array (list of values)"
+          />
+        )}
 
-      {isRelation && (
-        <RelationConfig
-          parsed={localParsed}
-          entities={allEntities}
-          onUpdate={(field) => applyUpdate({ ...localParsed, ...field })}
-        />
-      )}
+        {isRelation && (
+          <div key={`epoch-${typeEpoch}-relation`} className={`space-y-3 ${typeEpoch > 0 ? 'motion-expand' : ''}`}>
+            <RelationConfig
+              parsed={localParsed}
+              entities={allEntities}
+              onUpdate={(field) => applyUpdate({ ...localParsed, ...field })}
+            />
+          </div>
+        )}
 
-      {isEnum && (
-        <EnumConfig
-          parsed={localParsed}
-          enums={enums}
-          onUpdate={(field) => applyUpdate({ ...localParsed, ...field })}
-        />
-      )}
+        {isEnum && (
+          <div key={`epoch-${typeEpoch}-enum`} className={typeEpoch > 0 ? 'motion-expand' : ''}>
+            <EnumConfig
+              parsed={localParsed}
+              enums={enums}
+              onUpdate={(field) => applyUpdate({ ...localParsed, ...field })}
+            />
+          </div>
+        )}
 
-      <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase text-muted-foreground">Validations</span>
+        {isRelation && (
+          <div key={`epoch-${typeEpoch}-ondelete`} className={typeEpoch > 0 ? 'motion-expand' : ''}>
+          <Select
+            label="on_delete"
+            value={localParsed.validations['on_delete'] || ''}
+            onChange={(e) => updateValidation('on_delete', e.target.value || null)}
+          >
+            <option value="">None</option>
+            {SPECMETA.onDeleteValues.map((val) => {
+              const disabledSetNull = val === 'set_null' && localParsed.validations['optional'] !== 'true';
+              return (
+                <option key={val} value={val} disabled={disabledSetNull} title={disabledSetNull ? `on_delete:set_null only works on optional relation fields` : undefined}>
+                  {val}{disabledSetNull ? ' (requires optional)' : ''}
+                </option>
+              );
+            })}
+          </Select>
+          </div>
+        )}
+      </FormSection>
 
+      <FormSection label="Constraints" collapsible defaultOpen>
         <div className="grid grid-cols-2 gap-1.5">
           {flagItems.map(({ key, disabledReason }) => (
             <Checkbox
@@ -203,11 +237,13 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
         </div>
 
         {isString && (
-          <FormatValidator validations={localParsed.validations} onToggle={setFormatValidator} />
+          <div key={`epoch-${typeEpoch}-format`} className={typeEpoch > 0 ? 'motion-expand' : ''}>
+            <FormatValidator validations={localParsed.validations} onToggle={setFormatValidator} />
+          </div>
         )}
 
         {isString && (
-          <div className="grid grid-cols-2 gap-1.5">
+          <div key={`epoch-${typeEpoch}-strbounds`} className={`grid grid-cols-2 gap-1.5 ${typeEpoch > 0 ? 'motion-expand' : ''}`}>
             <Input
               label="min length"
               type="number"
@@ -226,7 +262,7 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
         )}
 
         {isNumeric && (
-          <>
+          <div key={`epoch-${typeEpoch}-numbounds`} className={`space-y-3 ${typeEpoch > 0 ? 'motion-expand' : ''}`}>
             <NumericBoundEditor
               validations={localParsed.validations}
               onValidationChange={updateValidation}
@@ -247,45 +283,30 @@ export default function FieldEditor({ entityName, fieldName }: { entityName: str
                 placeholder="255"
               />
             </div>
-          </>
+          </div>
         )}
 
-        <div>
-          <label className="text-xs text-muted-foreground">default</label>
-          <DefaultValueEditor
-            parsed={localParsed}
-            enums={enums}
-            onValidationChange={updateValidation}
-          />
-        </div>
-
         {isString && (
+          <div key={`epoch-${typeEpoch}-regex`} className={typeEpoch > 0 ? 'motion-expand' : ''}>
           <Input
             label="regex"
             value={localParsed.validations['regex'] || ''}
             onChange={(e) => updateValidation('regex', e.target.value || null)}
             placeholder="^[A-Za-z]+$"
           />
+          </div>
         )}
+      </FormSection>
 
-        {isRelation && (
-          <Select
-            label="on_delete"
-            value={localParsed.validations['on_delete'] || ''}
-            onChange={(e) => updateValidation('on_delete', e.target.value || null)}
-          >
-            <option value="">None</option>
-            {SPECMETA.onDeleteValues.map((val) => {
-              const disabledSetNull = val === 'set_null' && localParsed.validations['optional'] !== 'true';
-              return (
-                <option key={val} value={val} disabled={disabledSetNull} title={disabledSetNull ? `on_delete:set_null only works on optional relation fields` : undefined}>
-                  {val}{disabledSetNull ? ' (requires optional)' : ''}
-                </option>
-              );
-            })}
-          </Select>
-        )}
-      </div>
+      <FormSection label="Default" collapsible defaultOpen={false}>
+        <div key={`epoch-${typeEpoch}-default`} className={typeEpoch > 0 ? 'motion-expand' : ''}>
+          <DefaultValueEditor
+            parsed={localParsed}
+            enums={enums}
+            onValidationChange={updateValidation}
+          />
+        </div>
+      </FormSection>
     </div>
   );
 }

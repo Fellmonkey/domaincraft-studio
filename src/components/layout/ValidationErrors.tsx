@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useValidationErrors } from '@/hooks/useValidationErrors';
-import { AlertTriangle, XCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, XCircle, ChevronDown } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { useDomainStore } from '@/stores/domain-store';
 import { useUIStore } from '@/stores/ui-store';
@@ -31,7 +31,7 @@ export default function ValidationErrors() {
   if (hardErrors.length === 0 && warnings.length === 0) return null;
 
   return (
-    <div className="border-t border-themed shrink-0 bg-themed-card">
+    <div className="border-t border-themed shrink-0 bg-themed-card motion-rise">
       {(hardErrors.length > 0 || warnings.length > 0) && (
         <Button
           variant="ghost"
@@ -56,7 +56,9 @@ export default function ValidationErrors() {
               : ''}
           </span>
           <div className="flex-1" />
-          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          <span className={`inline-flex transition-transform duration-200 ease-out ${expanded ? 'rotate-180' : ''}`}>
+            <ChevronDown size={14} />
+          </span>
         </Button>
       )}
 

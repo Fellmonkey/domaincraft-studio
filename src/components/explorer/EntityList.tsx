@@ -11,6 +11,7 @@ export default function EntityList() {
   const addEntity = useDomainStore((s) => s.addEntity);
   const removeEntity = useDomainStore((s) => s.removeEntity);
   const [search, setSearch] = useState('');
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const entityNames = useMemo(() =>
     Object.keys(schema.entities).filter((name) =>
@@ -24,7 +25,7 @@ export default function EntityList() {
       <AddItem
         label="Entities"
         placeholder="Entity name..."
-        onAdd={(name) => addEntity(name)}
+        onAdd={(name) => { addEntity(name); setJustAdded(name); }}
         validate={(name) => !schema.entities[name]}
       />
 
@@ -34,7 +35,7 @@ export default function EntityList() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setJustAdded(null); }}
             placeholder="Search..."
             aria-label="Search entities"
             className="w-full pl-7 pr-2 py-1.5 text-xs rounded border bg-transparent"
@@ -58,6 +59,8 @@ export default function EntityList() {
               isSelected={selectedEntity === name}
               onClick={() => selectEntity(name)}
               onDelete={() => removeEntity(name)}
+              className={name === justAdded ? 'motion-rise' : undefined}
+              onAnimationEnd={() => setJustAdded(null)}
               icon={<Table2 size={14} className={selectedEntity === name ? 'text-blue-500' : 'text-muted-foreground'} />}
             />
           );

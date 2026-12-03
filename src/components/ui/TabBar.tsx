@@ -3,6 +3,7 @@ import Button from '@/components/ui/Button';
 interface Tab {
   id: string;
   label: string;
+  badge?: string;
 }
 
 interface TabBarProps<T extends string = string> {
@@ -28,6 +29,9 @@ export default function TabBar<T extends string = string>({ tabs, activeTab, onC
           }`}
         >
           {tab.label}
+          {tab.badge !== undefined && (
+            <span className="ml-1 text-[10px] leading-none text-muted-foreground">{tab.badge}</span>
+          )}
         </Button>
       ))}
     </div>

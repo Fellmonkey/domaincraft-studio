@@ -46,7 +46,7 @@ export default function TagInput({ tags, onChange, placeholder = 'Type and press
         className="flex flex-wrap gap-1 p-1.5 rounded border bg-transparent min-h-[32px] cursor-text"
         onClick={() => inputRef.current?.focus()}
       >
-        {tags.map((tag) => (
+        {[...new Set(tags)].map((tag) => (
           <span
             key={tag}
             className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"

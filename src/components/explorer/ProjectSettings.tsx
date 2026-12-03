@@ -23,7 +23,7 @@ export default function ProjectSettings() {
 
   return (
     <div className="space-y-5">
-      <FormSection label="Project">
+      <FormSection label="Project" collapsible defaultOpen>
         <Input
           label="Name"
           value={project.name}
@@ -74,7 +74,12 @@ export default function ProjectSettings() {
 
       <AuthSettings />
 
-      <FormSection label="Multi-tenancy">
+      <FormSection
+        label="Multi-tenancy"
+        collapsible
+        defaultOpen
+        summary={project.multi_tenancy?.enabled ? (project.multi_tenancy.mode || 'column') : 'Off'}
+      >
         <Checkbox
           checked={project.multi_tenancy?.enabled || false}
           onChange={(checked) =>
@@ -86,29 +91,31 @@ export default function ProjectSettings() {
         />
 
         {project.multi_tenancy?.enabled && (
-          <Select
-            label="Mode"
-            value={project.multi_tenancy.mode || 'column'}
-            onChange={(e) =>
-              updateProject({
-                multi_tenancy: { enabled: true, ...project.multi_tenancy, mode: e.target.value as MultiTenancy['mode'] },
-              })
-            }
-          >
-            {SPECMETA.multiTenancyModes.map((mode) => (
-              <option key={mode} value={mode}>{mode}</option>
-            ))}
-          </Select>
+          <div className="motion-expand">
+            <Select
+              label="Mode"
+              value={project.multi_tenancy.mode || 'column'}
+              onChange={(e) =>
+                updateProject({
+                  multi_tenancy: { enabled: true, ...project.multi_tenancy, mode: e.target.value as MultiTenancy['mode'] },
+                })
+              }
+            >
+              {SPECMETA.multiTenancyModes.map((mode) => (
+                <option key={mode} value={mode}>{mode}</option>
+              ))}
+            </Select>
+          </div>
         )}
       </FormSection>
 
       <CacheSettings />
       <CorsSettings />
-      <DeploySettings />
-      <InfrastructureSettings />
-      <PaginationSettings />
       <RateLimitSettings />
       <VersioningSettings />
+      <PaginationSettings />
+      <InfrastructureSettings />
+      <DeploySettings />
     </div>
   );
 }

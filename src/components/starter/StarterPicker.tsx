@@ -75,7 +75,7 @@ export default function StarterPicker() {
                 key={s.id}
                 type="button"
                 onClick={() => chooseScenario(s.template)}
-                className="text-left rounded-md border border-themed p-3 hover:bg-accent/50"
+                className="text-left rounded-md border border-themed p-3 hover:bg-accent/50 transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]"
               >
                 <span className="block text-sm font-medium mb-0.5">{s.label}</span>
                 <span className="block text-xs text-muted-foreground">{s.description}</span>

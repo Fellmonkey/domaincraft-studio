@@ -15,6 +15,7 @@ export default function EnumManager() {
   const removeEnum = useDomainStore((s) => s.removeEnum);
   const updateEnum = useDomainStore((s) => s.updateEnum);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const handleAddValue = (enumName: string) => {
     const val = (editValues[enumName] || '').trim();
@@ -22,6 +23,7 @@ export default function EnumManager() {
     const current = enums[enumName] || [];
     if (current.includes(val)) return;
     updateEnum(enumName, [...current, val]);
+    setJustAdded(`${enumName}>${val}`);
     setEditValues((prev) => ({ ...prev, [enumName]: '' }));
   };
 
@@ -55,13 +57,14 @@ export default function EnumManager() {
             </div>
 
             <div className="flex flex-wrap gap-1">
-              {values.map((val) => {
+              {[...new Set(values)].map((val) => {
                 const wire = toDatabaseColumnName(val);
                 const collides = values.some((v) => v !== val && toDatabaseColumnName(v) === wire);
                 return (
                   <span
                     key={val}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-full bg-muted"
+                    onAnimationEnd={() => setJustAdded(null)}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded-full bg-muted ${`${name}>${val}` === justAdded ? 'motion-rise' : ''}`}
                     title={wire !== val ? `Wire value: ${wire}` : undefined}
                   >
                     {val}

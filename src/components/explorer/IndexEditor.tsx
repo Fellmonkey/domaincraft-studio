@@ -47,7 +47,7 @@ function IndexForm({ initial, fieldNames, onSave, onCancel, saveLabel, title }: 
   };
 
   return (
-    <div className="rounded border p-2 space-y-2">
+    <div className="rounded border p-2 space-y-2 motion-expand">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium">{title ?? (saveLabel === 'Add Index' ? 'New index' : 'Edit index')}</span>
         <Button
@@ -79,7 +79,7 @@ function IndexForm({ initial, fieldNames, onSave, onCancel, saveLabel, title }: 
       </div>
 
       {draft.fields.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-1 motion-expand">
           <span className="text-xs text-muted-foreground block">Sort direction</span>
           {draft.fields.map((f, i) => (
             <div key={f} className="flex items-center justify-between gap-2">
@@ -161,7 +161,7 @@ export default function IndexEditor({ entityName }: Props) {
       )}
 
       {indexes.map((idx, i) => (
-        <div key={`${idx.fields.join('-')}-${idx.type}-${idx.unique}-${idx.sort?.join(',')}`}>
+        <div key={`${i}-${idx.fields.join('-')}-${idx.type}-${idx.unique}-${idx.sort?.join(',')}`}>
           <div className="flex items-center justify-between rounded border px-2 py-1.5 text-xs group">
             <div className="min-w-0">
               <span className="font-medium">{idx.fields.join(', ')}</span>
@@ -179,7 +179,7 @@ export default function IndexEditor({ entityName }: Props) {
                 size="icon"
                 title={`Edit index ${i + 1}`}
                 onClick={() => { setEditingIndex(i); setAdding(false); }}
-                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 transition-opacity"
+                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 duration-150 ease-out"
               >
                 <Pencil size={10} />
               </Button>
@@ -187,7 +187,7 @@ export default function IndexEditor({ entityName }: Props) {
                 variant="destructive"
                 size="icon"
                 onClick={() => { removeIndex(entityName, i); setEditingIndex(null); }}
-                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70 duration-150 ease-out"
               >
                 <Trash2 size={10} />
               </Button>

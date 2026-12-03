@@ -32,8 +32,10 @@ export default function InfrastructureSettings() {
     });
   };
 
+  const setCount = sections.filter(({ key }) => !!infra?.[key]).length;
+
   return (
-    <FormSection label="Infrastructure">
+    <FormSection label="Infrastructure" collapsible defaultOpen={false} summary={`${setCount} set`}>
       <p className="text-xs text-muted-foreground">
         Declared infrastructure accelerators (queue, cache, secrets, storage).
       </p>

@@ -48,6 +48,7 @@ export default function SnapshotsPanel() {
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   const [compareLeft, setCompareLeft] = useState<string>(CURRENT);
   const [compareRight, setCompareRight] = useState<string>(CURRENT);
+  const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
 
   // Load the list whenever the panel opens (controlled dialog stays mounted).
   const [wasOpen, setWasOpen] = useState(false);
@@ -56,15 +57,18 @@ export default function SnapshotsPanel() {
     setList(loadSnapshots());
     setCompareLeft(loadSnapshots()[0]?.id ?? CURRENT);
     setCompareRight(CURRENT);
+    setJustCreatedId(null);
   }
   if (!panelOpen && wasOpen) {
     setWasOpen(false);
+    setJustCreatedId(null);
   }
 
   const handleCreate = () => {
     const state = useDomainStore.getState();
     const result = createSnapshot({ name: name || undefined, yamlText: exportYamlText(state) });
     if (result.ok) {
+      setJustCreatedId(result.snapshot.id);
       setList(result.snapshots);
       setName('');
       setError(null);
@@ -145,7 +149,7 @@ export default function SnapshotsPanel() {
           </Button>
         </div>
         {error && (
-          <p role="alert" className="text-xs text-red-400">{error}</p>
+          <p role="alert" className="text-xs text-red-400 motion-expand">{error}</p>
         )}
 
         {list.length === 0 ? (
@@ -155,7 +159,7 @@ export default function SnapshotsPanel() {
         ) : (
           <ul className="space-y-1">
             {list.map((snap) => (
-              <li key={snap.id} className="rounded border border-themed px-3 py-2">
+              <li key={snap.id} onAnimationEnd={() => setJustCreatedId(null)} className={`rounded border border-themed px-3 py-2 ${snap.id === justCreatedId ? 'motion-rise' : ''}`}>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-medium truncate">{snap.name}</span>
                   <span className="text-muted-foreground shrink-0">
@@ -179,14 +183,14 @@ export default function SnapshotsPanel() {
                   </Button>
                 </div>
                 {armedRestore === snap.id && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-500">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-500 motion-expand">
                     <span>Restore replaces the current model (a safety snapshot is saved first).</span>
                     <Button size="sm" onClick={() => handleRestore(snap)}>Confirm restore</Button>
                     <Button variant="ghost" size="sm" onClick={() => setArmedRestore(null)}>Cancel</Button>
                   </div>
                 )}
                 {armedDelete === snap.id && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-400">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-400 motion-expand">
                     <span>Delete this snapshot permanently?</span>
                     <Button variant="destructive" size="sm" onClick={() => handleDelete(snap.id)}>Confirm delete</Button>
                     <Button variant="ghost" size="sm" onClick={() => setArmedDelete(null)}>Cancel</Button>
@@ -215,7 +219,9 @@ export default function SnapshotsPanel() {
               </Select>
             </div>
             {diff ? (
-              <SchemaDiffView diff={diff.result} />
+              <div key={`${compareLeft}>${compareRight}`} className="motion-fade-in">
+                <SchemaDiffView diff={diff.result} />
+              </div>
             ) : (
               <p className="text-xs text-red-400">
                 {resolveSide(compareLeft).error ?? resolveSide(compareRight).error ?? 'Could not compare.'}

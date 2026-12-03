@@ -185,9 +185,9 @@ export default function ContractSimulator({ preset }: { preset: SimPreset | null
       </div>
 
       {result && (
-        <div className="space-y-2">
+        <div key={`${activeEntity}:${operation}`} className="space-y-2 motion-fade-in">
           <div className="flex items-center gap-2 text-xs">
-            <span className={`rounded px-2 py-0.5 font-mono font-semibold ${statusColor}`}>{result.status}</span>
+            <span className={`rounded px-2 py-0.5 font-mono font-semibold transition-[background-color,color] duration-150 ease ${statusColor}`}>{result.status}</span>
             <span className="text-muted-foreground">
               {result.reason} · total {result.total}
             </span>

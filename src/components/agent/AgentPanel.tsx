@@ -160,11 +160,11 @@ export default function AgentPanel() {
           </div>
 
           {check && !check.ok && check.message && (
-            <p role="alert" className="text-xs text-red-400">{check.message}</p>
+            <p role="alert" className="text-xs text-red-400 motion-expand">{check.message}</p>
           )}
 
           {check?.ok && (
-            <div className="space-y-2">
+            <div key={checkedVersion ?? undefined} className="space-y-2 motion-expand">
               {check.errors.length > 0 && (
                 <ul className="space-y-0.5 text-xs">
                   {check.errors.map((e, i) => (
@@ -217,9 +217,9 @@ export default function AgentPanel() {
               </Button>
             )}
           </div>
-          {prismaResult?.error && <p role="alert" className="text-xs text-red-400">{prismaResult.error}</p>}
+          {prismaResult?.error && <p role="alert" className="text-xs text-red-400 motion-expand">{prismaResult.error}</p>}
           {prismaResult && prismaResult.warnings.length > 0 && (
-            <ul className="space-y-0.5 text-xs text-amber-500">
+            <ul className="space-y-0.5 text-xs text-amber-500 motion-expand">
               {prismaResult.warnings.map((w, i) => (
                 <li key={i}>⚠ {w}</li>
               ))}

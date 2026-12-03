@@ -80,21 +80,26 @@ export default function AppLayout() {
         <Toolbar />
         <div className="flex flex-1 min-h-0">
           <div
-            className={`w-64 border-r border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:left-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
-              leftPanelOpen
-                ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
-                : 'max-lg:-translate-x-full max-lg:invisible max-lg:pointer-events-none lg:hidden [transition-delay:0ms,0ms,300ms]'
-            }`}
+            className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-drawer ${leftPanelOpen ? 'lg:w-64' : 'lg:w-0'}`}
+            inert={!leftPanelOpen}
           >
-            <button
-              type="button"
-              className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
-              aria-label="Close explorer panel"
-              onClick={() => useUIStore.getState().setLeftPanelOpen(false)}
+            <div
+              className={`w-64 lg:h-full border-r border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:left-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
+                leftPanelOpen
+                  ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
+                  : 'max-lg:-translate-x-full max-lg:invisible max-lg:pointer-events-none [transition-delay:0ms,0ms,300ms]'
+              }`}
             >
-              <X size={16} />
-            </button>
-            <Explorer />
+              <button
+                type="button"
+                className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
+                aria-label="Close explorer panel"
+                onClick={() => useUIStore.getState().setLeftPanelOpen(false)}
+              >
+                <X size={16} />
+              </button>
+              <Explorer />
+            </div>
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col">
@@ -122,21 +127,26 @@ export default function AppLayout() {
           </div>
 
           <div
-            className={`w-80 max-lg:w-[85vw] border-l border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:right-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
-              rightPanelOpen
-                ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
-                : 'max-lg:translate-x-full max-lg:invisible max-lg:pointer-events-none lg:hidden [transition-delay:0ms,0ms,300ms]'
-            }`}
+            className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-drawer ${rightPanelOpen ? 'lg:w-80' : 'lg:w-0'}`}
+            inert={!rightPanelOpen}
           >
-            <button
-              type="button"
-              className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
-              aria-label="Close inspector panel"
-              onClick={() => useUIStore.getState().setRightPanelOpen(false)}
+            <div
+              className={`w-80 max-lg:w-[85vw] lg:h-full border-l border-themed shrink-0 overflow-y-auto scrollbar-thin bg-themed-card transition-[transform,translate,visibility] duration-300 ease-drawer max-lg:absolute max-lg:right-0 max-lg:top-10 max-lg:bottom-0 max-lg:z-30 max-lg:shadow-xl ${
+                rightPanelOpen
+                  ? 'max-lg:translate-x-0 max-lg:visible [transition-delay:0ms,0ms,0ms]'
+                  : 'max-lg:translate-x-full max-lg:invisible max-lg:pointer-events-none [transition-delay:0ms,0ms,300ms]'
+              }`}
             >
-              <X size={16} />
-            </button>
-            <Inspector />
+              <button
+                type="button"
+                className="hidden max-lg:flex w-full items-center justify-end px-2 py-1 text-muted-foreground hover:text-foreground"
+                aria-label="Close inspector panel"
+                onClick={() => useUIStore.getState().setRightPanelOpen(false)}
+              >
+                <X size={16} />
+              </button>
+              <Inspector />
+            </div>
           </div>
         </div>
 
