@@ -83,7 +83,7 @@ export default function Canvas() {
   useEffect(() => {
     if (layoutRevision !== fitRef.current && nodes.length > 0) {
       fitRef.current = layoutRevision;
-      fitView({ padding: 0.2, duration: reduceMotion ? 0 : 300 });
+      fitView({ padding: '20%', duration: reduceMotion ? 0 : 300 });
     }
   }, [layoutRevision, nodes.length, fitView, reduceMotion]);
 

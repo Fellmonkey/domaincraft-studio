@@ -134,7 +134,7 @@ function EntityNode({ data, selected }: NodeProps) {
       }
       if (e.key === '0') {
         e.preventDefault();
-        fitView({ padding: 0.2, duration: reduceMotion ? 0 : 300 });
+        fitView({ padding: '20%', duration: reduceMotion ? 0 : 300 });
       }
     };
 

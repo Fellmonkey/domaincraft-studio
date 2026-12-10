@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Node, Edge, NodeChange, EdgeChange } from '@xyflow/react';
-import { applyNodeChanges, applyEdgeChanges } from '@xyflow/react';
+import type { Node, Edge } from '@xyflow/react';
+import { NodeChangeset, EdgeChangeset } from '@xyflow/react';
 import type { EntityDefinition, ParsedField } from '@/types/domain';
 import { getLayoutedElements } from '@/lib/layout';
 import { buildCanvasElements, entitiesDiffer } from '@/lib/canvas-helpers';
@@ -15,8 +15,8 @@ interface CanvasState {
   layoutRevision: number;
   setNodes: (nodes: Node[]) => void;
   setEdges: (edges: Edge[]) => void;
-  onNodesChange: (changes: NodeChange[]) => void;
-  onEdgesChange: (changes: EdgeChange[]) => void;
+  onNodesChange: (changes: NodeChangeset<Node>) => void;
+  onEdgesChange: (changes: EdgeChangeset<Edge>) => void;
   setSelectedNode: (nodeId: string | null) => void;
   syncFromSchema: (
     entities: Record<string, EntityDefinition>,
@@ -35,11 +35,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   setEdges: (edges) => set({ edges }),
 
   onNodesChange: (changes) => {
-    set({ nodes: applyNodeChanges(changes, get().nodes) });
+    set({ nodes: changes.applyTo(get().nodes) });
   },
 
   onEdgesChange: (changes) => {
-    set({ edges: applyEdgeChanges(changes, get().edges) });
+    set({ edges: changes.applyTo(get().edges) });
   },
 
   setSelectedNode: (nodeId) => {
@@ -51,7 +51,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       type: 'select' as const,
       selected: node.id === nodeId,
     }));
-    set({ nodes: applyNodeChanges(changes, nodes) });
+    set({ nodes: new NodeChangeset(changes).applyTo(nodes) });
   },
 
   syncFromSchema: (entities, parseField) => {
