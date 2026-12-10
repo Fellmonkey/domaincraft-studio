@@ -31,7 +31,7 @@
     "@eslint/js": "^10.0.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@types/dagre": "^0.7.54",
-    "@types/node": "^24.12.3",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@typescript/native": "npm:typescript@^7.0.2",
